@@ -1,0 +1,26 @@
+{
+  "name": "@loanapp/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "migrate": "tsx src/scripts/migrate.ts",
+    "seed": "tsx src/scripts/seed.ts",
+    "reset": "tsx src/scripts/reset.ts",
+    "check-types": "tsc --noEmit",
+    "lint": "eslint src",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": { "pg": "8.23.1" },
+  "devDependencies": {
+    "@types/pg": "8.23.1",
+    "@types/node": "22.20.5",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "eslint": "9.39.5",
+    "typescript-eslint": "8.72.0"
+  }
+}

@@ -1,0 +1,118 @@
+@import "tailwindcss";
+
+/*
+  Design tokens
+  ink      #0E2240  headings, primary text, primary buttons
+  blue     #2251C9  links, focus, active controls
+  sky      #EEF3FC  quiet highlight surfaces
+  teal     #0E8F7E  success / completed only
+  amber    #A35F00  needs attention (with tint)
+  red      #B42318  errors / declined
+  line     #D9DFEA  borders — the main structural device
+  muted    #5A6478  secondary text
+*/
+@theme {
+  --color-ink: #0e2240;
+  --color-ink-soft: #24385a;
+  --color-blue: #2251c9;
+  --color-blue-dark: #1a3f9e;
+  --color-sky: #eef3fc;
+  --color-teal: #0e8f7e;
+  --color-teal-tint: #e6f5f2;
+  --color-amber: #a35f00;
+  --color-amber-tint: #fdf3e2;
+  --color-red: #b42318;
+  --color-red-tint: #fdecea;
+  --color-line: #d9dfea;
+  --color-line-strong: #b9c3d6;
+  --color-muted: #5a6478;
+  --color-paper: #ffffff;
+  --color-canvas: #f6f8fb;
+
+  --font-sans: "Noto Sans Variable", "Noto Sans Devanagari Variable", "Noto Sans Telugu Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Noto Sans Variable", "Noto Sans Devanagari Variable", "Noto Sans Telugu Variable", ui-sans-serif, sans-serif;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --shadow-panel: 0 1px 2px rgb(14 34 64 / 0.06), 0 8px 24px -12px rgb(14 34 64 / 0.18);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+    font-size: 16px;
+    line-height: 1.6;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+    line-height: 1.15;
+    font-weight: 650;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  a {
+    @apply text-blue underline-offset-2 hover:underline;
+  }
+  /* Links inside running text are underlined so they don't rely on colour alone. */
+  :where(p, dd, .prose-content li, [role="status"], [role="alert"]) a:not(.no-underline) {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-blue);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    background: #cfdcf7;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .prose-content {
+    @apply max-w-[68ch] text-[17px] leading-[1.7] text-ink-soft;
+  }
+  .prose-content h2 {
+    @apply mt-10 mb-3 text-2xl text-ink;
+  }
+  .prose-content h3 {
+    @apply mt-7 mb-2 text-lg text-ink;
+  }
+  .prose-content p {
+    @apply my-4;
+  }
+  .prose-content ul {
+    @apply my-4 list-disc space-y-1.5 pl-6;
+  }
+  .prose-content ol {
+    @apply my-4 list-decimal space-y-1.5 pl-6;
+  }
+  .data-table {
+    @apply w-full border-collapse text-sm;
+  }
+  .data-table th {
+    @apply border-b border-line bg-canvas px-3 py-2 text-left font-semibold text-ink-soft;
+  }
+  .data-table td {
+    @apply border-b border-line px-3 py-2 align-top;
+  }
+  .data-table tr:last-child td {
+    @apply border-b-0;
+  }
+}

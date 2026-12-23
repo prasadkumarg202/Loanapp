@@ -1,0 +1,19 @@
+node_modules
+.next
+dist
+.turbo
+.env
+.env.local
+.env.*.local
+storage-data
+coverage
+test-results
+playwright-report
+*.tsbuildinfo
+apps/web/e2e/output/
+.test-storage
+apps/web/storage-data
+
+# older copies of the project
+loanapp-mvp/
+loanapp-mvp.zip

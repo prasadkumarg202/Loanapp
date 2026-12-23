@@ -1,0 +1,20 @@
+{
+  "name": "loanapp",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "turbo run dev --filter=@loanapp/web",
+    "build": "turbo run build",
+    "check-types": "turbo run check-types",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "db:migrate": "pnpm --filter @loanapp/db migrate",
+    "db:seed": "pnpm --filter @loanapp/db seed",
+    "db:reset": "pnpm --filter @loanapp/db reset",
+    "verify": "turbo run check-types lint build --force"
+  },
+  "devDependencies": {
+    "turbo": "2.11.9",
+    "typescript": "6.0.3"
+  }
+}
