@@ -17,3 +17,9 @@ apps/web/storage-data
 # older copies of the project
 loanapp-mvp/
 loanapp-mvp.zip
+
+# Cloudflare
+.open-next
+.wrangler
+.dev.vars
+.env.local.cf-build-hidden

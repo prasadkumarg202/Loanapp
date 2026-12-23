@@ -23,7 +23,31 @@ pg.types.setTypeParser(1082, (v) => v);
 
 const globalForPool = globalThis as unknown as { __loanappPool?: pg.Pool };
 
+/**
+ * Cloudflare Workers can't share a socket between requests, so there each
+ * transaction gets its own single-use pool. The connection string comes from
+ * the HYPERDRIVE binding when one is configured, else from DATABASE_URL.
+ * The bindings are read from the context @opennextjs/cloudflare publishes on
+ * globalThis, so this package doesn't depend on the adapter.
+ */
+const isWorkers = typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
+const ephemeralPools = new WeakSet<pg.Pool>();
+
+function workersConnectionString(): string | undefined {
+  const cf = (globalThis as Record<symbol, { env?: { HYPERDRIVE?: { connectionString?: string } } } | undefined>)[
+    Symbol.for("__cloudflare-context__")
+  ];
+  return cf?.env?.HYPERDRIVE?.connectionString ?? process.env.DATABASE_URL;
+}
+
 export function getPool(): pg.Pool {
+  if (isWorkers) {
+    const url = workersConnectionString();
+    if (!url) throw new Error("No database configured: add a HYPERDRIVE binding or a DATABASE_URL secret.");
+    const pool = new pg.Pool({ connectionString: url, max: 1, maxUses: 1, statement_timeout: 15_000 });
+    ephemeralPools.add(pool);
+    return pool;
+  }
   if (!globalForPool.__loanappPool) {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL is not set. Copy .env.example to .env and fill it in.");
@@ -64,6 +88,7 @@ export async function withTx<T>(ctx: DbContext, fn: (tx: Tx) => Promise<T>, pool
     throw err;
   } finally {
     client.release();
+    if (ephemeralPools.has(pool)) await pool.end().catch(() => undefined);
   }
 }
 

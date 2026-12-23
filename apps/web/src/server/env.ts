@@ -6,7 +6,7 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1),
   /** Secret for HMAC: session-independent signing of file URLs, OTP hashing, IP hashing. */
   APP_SECRET: z.string().min(32, "APP_SECRET must be at least 32 characters"),
-  STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
+  STORAGE_DRIVER: z.enum(["local", "r2", "s3"]).default("local"),
   STORAGE_LOCAL_DIR: z.string().default("./storage-data"),
   CLAMAV_HOST: z.string().optional(),
   CLAMAV_PORT: z.coerce.number().default(3310),
