@@ -10,11 +10,12 @@
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
 const require = createRequire(import.meta.url);
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
-const OUT = new URL("./output/", import.meta.url).pathname;
+const OUT = fileURLToPath(new URL("./output/", import.meta.url));
 mkdirSync(OUT, { recursive: true });
 const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 
