@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { NewTicketForm } from "@/components/account/TicketForms";
 import { Button, Container, PageHeader, Panel } from "@/components/ui";
-import { brand } from "@/lib/brand";
+import { brand, whatsappLink } from "@/lib/brand";
 import { listOwnApplications } from "@/server/applications/service";
 import { currentUser } from "@/server/auth/session";
 import { seoMetadata } from "@/server/seo/metadata";
@@ -35,7 +35,7 @@ export default async function ContactPage() {
           <div className="border-t-2 border-ink pt-4">
             <p className="font-display font-semibold">Email</p>
             <p><a href={`mailto:${brand.supportEmail}`}>{brand.supportEmail}</a></p>
-            {brand.supportPhone && <><p className="mt-3 font-display font-semibold">Phone</p><p className="num">{brand.supportPhone}</p></>}
+            {brand.supportPhone && <><p className="mt-3 font-display font-semibold">Phone and WhatsApp</p><p className="num"><a href={`tel:+91${brand.supportPhone.replace(/\D/g, "").slice(-10)}`}>{brand.supportPhone}</a>{" · "}<a href={whatsappLink("Hi, I'm interested in a loan.") ?? "#"} target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a></p></>}
           </div>
           <div className="border-t-2 border-ink pt-4">
             <p className="font-display font-semibold">Complaints</p>
