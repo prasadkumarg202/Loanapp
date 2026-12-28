@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { phoneSchema, otpSchema } from "@/lib/validation";
 import { requestOtp, verifyOtp } from "@/server/auth/otp";
-import { clientIpHash, setSessionCookie, userAgent } from "@/server/auth/session";
+import { clientIpHash, currentUser, setSessionCookie, userAgent } from "@/server/auth/session";
 
 export type LoginState =
   | { step: "phone"; error?: string; phone?: string }
@@ -29,15 +29,19 @@ export async function loginAction(prev: LoginState, form: FormData): Promise<Log
   if (prev.step !== "code") return { step: "phone" };
   const parsed = otpSchema.safeParse({ challengeId: prev.challengeId, code: form.get("code") });
   if (!parsed.success) return { ...prev, error: "Enter the 6-digit code.", resent: false };
-  const res = await verifyOtp(parsed.data.challengeId, parsed.data.code, await userAgent());
+  // "Add your mobile number" for a signed-in Google account: link, don't switch accounts.
+  const signedIn = form.get("mode") === "link" ? await currentUser() : null;
+  const linkUserId = signedIn && !signedIn.phone ? signedIn.id : null;
+  const res = await verifyOtp(parsed.data.challengeId, parsed.data.code, await userAgent(), linkUserId);
   if (!res.ok) {
     const error = {
       invalid_code: "That code isn't right. Check the SMS and try again.",
       expired: "That code has expired. Send a new one.",
       too_many_attempts: "Too many wrong attempts. Send a new code.",
+      phone_in_use: "This number already has its own account. Sign out and sign in with the number instead.",
     }[res.error];
     return { ...prev, error, resent: false };
   }
-  await setSessionCookie(res.sessionToken);
+  if (res.sessionToken) await setSessionCookie(res.sessionToken);
   redirect(safeNext(form.get("next")));
 }

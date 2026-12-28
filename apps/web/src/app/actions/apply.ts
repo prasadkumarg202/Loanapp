@@ -34,7 +34,7 @@ import {
   startApplication,
   submitApplication,
 } from "@/server/applications/service";
-import { clientIpHash, requireUser, userAgent } from "@/server/auth/session";
+import { clientIpHash, requireUserWithPhone, userAgent } from "@/server/auth/session";
 import { linkReferral } from "@/server/customer/service";
 
 export type StepState = { errors?: FieldErrors; message?: string };
@@ -44,9 +44,9 @@ async function runStep<S extends z.ZodType>(
   step: StepKey,
   schema: S,
   raw: unknown,
-  save: (user: Awaited<ReturnType<typeof requireUser>>, data: z.infer<S>) => Promise<void>,
+  save: (user: Awaited<ReturnType<typeof requireUserWithPhone>>, data: z.infer<S>) => Promise<void>,
 ): Promise<StepState> {
-  const user = await requireUser(`/apply/${appId}/${step}`);
+  const user = await requireUserWithPhone(`/apply/${appId}/${step}`);
   const parsed = schema.safeParse(raw);
   if (!parsed.success) return { errors: fieldErrors(parsed.error), message: "Please fix the highlighted fields." };
   try {
@@ -62,7 +62,7 @@ async function runStep<S extends z.ZodType>(
 const obj = (f: FormData) => Object.fromEntries([...f.entries()].filter(([, v]) => typeof v === "string"));
 
 export async function startAction(_: StepState, form: FormData): Promise<StepState & { duplicates?: { id: string; reference_no: string; status: string }[] }> {
-  const user = await requireUser("/apply");
+  const user = await requireUserWithPhone("/apply");
   const purpose = purposeSchema.safeParse(form.get("purpose"));
   if (!purpose.success) return { errors: { purpose: "Choose what the loan is for" } };
   let id: string;
@@ -141,12 +141,12 @@ export async function coApplicantAction(appId: string, _: StepState, form: FormD
   return runStep(appId, "co-applicant", coApplicantsSchema, { hasCoApplicant: has, people }, (u, d) => saveCoApplicants(u, appId, d));
 }
 export async function documentsContinueAction(appId: string) {
-  const user = await requireUser(`/apply/${appId}/documents`);
+  const user = await requireUserWithPhone(`/apply/${appId}/documents`);
   await markDocumentsStepSeen(user, appId);
   redirect(`/apply/${appId}/review`);
 }
 export async function reviewAction(appId: string, _: StepState, form: FormData) {
-  const user = await requireUser(`/apply/${appId}/review`);
+  const user = await requireUserWithPhone(`/apply/${appId}/review`);
   const parsed = reviewSchema.safeParse({ consents: form.getAll("consents") });
   if (!parsed.success) return { message: "Please review the consents." };
   try {
@@ -158,7 +158,7 @@ export async function reviewAction(appId: string, _: StepState, form: FormData) 
   redirect(`/apply/${appId}/submit`);
 }
 export async function submitAction(appId: string, _: StepState, form: FormData): Promise<StepState> {
-  const user = await requireUser(`/apply/${appId}/submit`);
+  const user = await requireUserWithPhone(`/apply/${appId}/submit`);
   const key = String(form.get("idempotencyKey") ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(key)) return { message: "Please reload the page and try again." };
   try {
@@ -171,7 +171,7 @@ export async function submitAction(appId: string, _: StepState, form: FormData):
   redirect(`/apply/${appId}/done`);
 }
 export async function withdrawAction(appId: string, _: StepState, form: FormData): Promise<StepState> {
-  const user = await requireUser(`/account/applications/${appId}`);
+  const user = await requireUserWithPhone(`/account/applications/${appId}`);
   try {
     await requestWithdrawal(user, appId, String(form.get("reason") ?? ""));
   } catch (e) {

@@ -16,7 +16,7 @@ export async function signUp(phone = uniquePhone()): Promise<Actor & { phone: st
   if (!r.ok || !r.devCode) throw new Error(`OTP request failed: ${JSON.stringify(r)}`);
   const v = await verifyOtp(r.challengeId, r.devCode, "vitest");
   if (!v.ok) throw new Error(`OTP verify failed: ${v.error}`);
-  return { id: v.userId, roles: [], phone: `+91${phone}`, token: v.sessionToken };
+  return { id: v.userId, roles: [], phone: `+91${phone}`, token: v.sessionToken! };
 }
 
 /** Owner connection for test-only setup that bypasses RLS (granting roles, ageing rows). */

@@ -1,5 +1,5 @@
 import "server-only";
-import { one, withTx } from "@/server/db";
+import { one, withTx, type Tx } from "@/server/db";
 import { hmac, randomToken, safeEqual, sha256, sixDigitCode } from "../crypto";
 import { isDevEcho } from "../env";
 import { notify } from "../notifications/service";
@@ -48,11 +48,47 @@ export async function requestOtp(rawPhone: string, ipHash: string | null): Promi
   return { ok: true, challengeId, ...(isDevEcho() ? { devCode: code } : {}) };
 }
 
-export type VerifyOtpResult =
-  | { ok: true; userId: string; sessionToken: string; isNewUser: boolean }
-  | { ok: false; error: "invalid_code" | "expired" | "too_many_attempts" };
+/**
+ * Mobile numbers that become super administrators when they sign in with a
+ * verified OTP (ADMIN_PHONES, comma-separated 10-digit numbers). Proving the
+ * number by OTP is what grants the role; removing a number from the list stops
+ * it being granted again, and the role can then be revoked in the admin panel.
+ */
+export function configuredAdminPhones(): Set<string> {
+  return new Set(
+    (process.env.ADMIN_PHONES ?? "")
+      .split(",")
+      .map((s) => normalizeIndianMobile(s.trim()))
+      .filter((x): x is string => !!x),
+  );
+}
 
-export async function verifyOtp(challengeId: string, code: string, userAgent: string | null): Promise<VerifyOtpResult> {
+async function grantConfiguredAdmin(tx: Tx, userId: string, phone: string | null) {
+  if (!phone || !configuredAdminPhones().has(phone)) return;
+  const r = await tx.query("insert into user_roles (user_id, role) values ($1, 'super_admin') on conflict (user_id, role) do nothing", [userId]);
+  if (r.rowCount) await audit(tx, { actorUserId: userId, action: "auth.admin_granted_by_config", entityType: "profile", entityId: userId, metadata: { role: "super_admin" } });
+}
+
+async function createSession(tx: Tx, userId: string, userAgent: string | null, method: "otp" | "google"): Promise<string> {
+  const sessionToken = randomToken(32);
+  await tx.query(
+    `insert into auth_sessions (user_id, token_hash, expires_at, user_agent, method)
+     values ($1, $2, now() + make_interval(days => $3), $4, $5)`,
+    [userId, sha256(sessionToken), SESSION_TTL_DAYS, userAgent?.slice(0, 200) ?? null, method],
+  );
+  return sessionToken;
+}
+
+export type VerifyOtpResult =
+  | { ok: true; userId: string; sessionToken: string | null; isNewUser: boolean }
+  | { ok: false; error: "invalid_code" | "expired" | "too_many_attempts" | "phone_in_use" };
+
+/**
+ * Verify an OTP. With `linkUserId` (a signed-in Google account with no mobile
+ * number yet), the verified number is added to that account instead of
+ * signing in to a separate one.
+ */
+export async function verifyOtp(challengeId: string, code: string, userAgent: string | null, linkUserId?: string | null): Promise<VerifyOtpResult> {
   if (!/^[0-9a-f-]{36}$/i.test(challengeId) || !/^\d{6}$/.test(code)) return { ok: false, error: "invalid_code" };
 
   return withTx({ system: true }, async (tx) => {
@@ -73,6 +109,13 @@ export async function verifyOtp(challengeId: string, code: string, userAgent: st
     await tx.query("update auth_otp_challenges set consumed_at = now() where id = $1", [ch.id]);
 
     const existing = await one<{ id: string; deleted_at: Date | null }>(tx, "select id, deleted_at from profiles where phone = $1", [ch.phone]);
+    if (linkUserId) {
+      if (existing && existing.id !== linkUserId) return { ok: false, error: "phone_in_use" } as const;
+      await tx.query("update profiles set phone = $2 where id = $1 and phone is null", [linkUserId, ch.phone]);
+      await grantConfiguredAdmin(tx, linkUserId, ch.phone);
+      await audit(tx, { actorUserId: linkUserId, action: "auth.phone_linked", entityType: "profile", entityId: linkUserId });
+      return { ok: true, userId: linkUserId, sessionToken: null, isNewUser: false } as const;
+    }
     let userId: string;
     let isNewUser = false;
     if (existing && !existing.deleted_at) {
@@ -89,20 +132,17 @@ export async function verifyOtp(challengeId: string, code: string, userAgent: st
       await tx.query("insert into notification_preferences (user_id) values ($1) on conflict do nothing", [userId]);
     }
 
-    const sessionToken = randomToken(32);
-    await tx.query(
-      `insert into auth_sessions (user_id, token_hash, expires_at, user_agent)
-       values ($1, $2, now() + make_interval(days => $3), $4)`,
-      [userId, sha256(sessionToken), SESSION_TTL_DAYS, userAgent?.slice(0, 200) ?? null],
-    );
-    await audit(tx, { actorUserId: userId, action: "auth.login", entityType: "profile", entityId: userId, metadata: { isNewUser } });
+    const sessionToken = await createSession(tx, userId, userAgent, "otp");
+    await grantConfiguredAdmin(tx, userId, ch.phone);
+    await audit(tx, { actorUserId: userId, action: "auth.login", entityType: "profile", entityId: userId, metadata: { isNewUser, method: "otp" } });
     return { ok: true, userId, sessionToken, isNewUser } as const;
   });
 }
 
 export interface SessionUser {
   id: string;
-  phone: string;
+  /** Null for Google accounts that haven't added a mobile number yet. */
+  phone: string | null;
   fullName: string | null;
   email: string | null;
   preferredLanguage: string;
@@ -131,6 +171,34 @@ export async function resolveSession(token: string | undefined | null): Promise<
       );
     }
     return row;
+  });
+}
+
+export type GoogleIdentity = { sub: string; email: string; emailVerified: boolean; name: string | null };
+
+/** Sign in (or sign up) with a Google identity already verified by the callback route. */
+export async function signInWithGoogle(g: GoogleIdentity, userAgent: string | null): Promise<{ userId: string; sessionToken: string; isNewUser: boolean }> {
+  return withTx({ system: true }, async (tx) => {
+    const existing = await one<{ id: string; deleted_at: Date | null; phone: string | null }>(tx, "select id, deleted_at, phone from profiles where google_sub = $1", [g.sub]);
+    let userId: string;
+    let isNewUser = false;
+    const email = g.emailVerified ? g.email.slice(0, 254) : null;
+    if (existing && !existing.deleted_at) {
+      userId = existing.id;
+    } else if (existing?.deleted_at) {
+      await tx.query("update profiles set deleted_at = null, full_name = $2, email = $3 where id = $1", [existing.id, g.name?.slice(0, 120) ?? null, email]);
+      userId = existing.id;
+      isNewUser = true;
+    } else {
+      const created = await one<{ id: string }>(tx, "insert into profiles (google_sub, email, full_name) values ($1, $2, $3) returning id", [g.sub, email, g.name?.slice(0, 120) ?? null]);
+      userId = created!.id;
+      isNewUser = true;
+      await tx.query("insert into notification_preferences (user_id) values ($1) on conflict do nothing", [userId]);
+    }
+    const sessionToken = await createSession(tx, userId, userAgent, "google");
+    await grantConfiguredAdmin(tx, userId, existing?.phone ?? null);
+    await audit(tx, { actorUserId: userId, action: "auth.login", entityType: "profile", entityId: userId, metadata: { isNewUser, method: "google" } });
+    return { userId, sessionToken, isNewUser };
   });
 }
 

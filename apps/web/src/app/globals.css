@@ -136,6 +136,14 @@
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.45; transform: scale(0.75); }
 }
+@keyframes wa-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes wa-glow {
+  0%, 100% { box-shadow: 0 8px 24px -6px rgb(18 140 75 / 0.55), 0 0 0 0 rgb(37 211 102 / 0.35); }
+  50% { box-shadow: 0 8px 24px -6px rgb(18 140 75 / 0.55), 0 0 0 12px rgb(37 211 102 / 0); }
+}
 @keyframes underline-grow {
   from { background-size: 0% 0.14em; }
   to { background-size: 100% 0.14em; }
@@ -188,6 +196,12 @@
   .hero-link:hover { color: #fff; }
   .hero-pulse { animation: hero-pulse 1.6s ease-in-out infinite; }
 
+  /* Floating WhatsApp button: slow drift and a soft, slow glow. */
+  .wa-float {
+    animation: wa-float 4s ease-in-out infinite, wa-glow 3.2s ease-out infinite;
+  }
+  .wa-float:hover, .wa-float:focus-visible { animation-play-state: paused; }
+
   /* Thin bar in the active loan-type button showing time until the next headline. */
   .hero-progress {
     transform-origin: left;
@@ -208,7 +222,7 @@
 @media (prefers-reduced-motion: reduce) {
   .ticker-track { display: none; }
   .ticker-static { display: flex; }
-  .rise-in, .hero-highlight, .hero-accent, .hero-progress, .hero-pulse, main h2 {
+  .rise-in, .hero-highlight, .hero-accent, .hero-progress, .hero-pulse, .wa-float, main h2 {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;

@@ -1,11 +1,11 @@
 import { notFound, redirect } from "next/navigation";
 import { stepByNumber } from "@/lib/wizard";
 import { AppError, getOwnApplication } from "@/server/applications/service";
-import { requireUser } from "@/server/auth/session";
+import { requireUserWithPhone } from "@/server/auth/session";
 
 export default async function ResumePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const user = await requireUser(`/apply/${id}`);
+  const user = await requireUserWithPhone(`/apply/${id}`);
   const full = await getOwnApplication(user, id).catch((e) => (e instanceof AppError ? null : Promise.reject(e)));
   if (!full) notFound();
   if (full.app.status !== "draft") redirect(`/account/applications/${id}`);

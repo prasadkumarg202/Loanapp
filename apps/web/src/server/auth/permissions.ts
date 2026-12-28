@@ -23,6 +23,7 @@ export const PERMISSIONS = {
   "integrations.view": ["super_admin", "operations_manager", "auditor"],
   "sandbox.simulate": ["super_admin", "operations_manager"],
   "seo.manage": ["super_admin", "seo_manager"],
+  "users.stats": ["super_admin", "operations_manager", "auditor"],
 } as const satisfies Record<string, readonly StaffRole[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

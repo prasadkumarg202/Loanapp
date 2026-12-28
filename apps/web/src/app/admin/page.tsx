@@ -2,7 +2,7 @@ import Link from "next/link";
 import { DailyChart, StageChart } from "@/components/admin/Charts";
 import { Notice, Panel, Stat } from "@/components/ui";
 import { APPLICATION_STATUSES, STATUS_META } from "@/lib/domain";
-import { dashboardMetrics } from "@/server/admin/service";
+import { dashboardMetrics, userActivity } from "@/server/admin/service";
 import { can } from "@/server/auth/permissions";
 import { requireStaff } from "@/server/auth/session";
 
@@ -11,6 +11,7 @@ export const metadata = { title: "Dashboard" };
 export default async function AdminHome() {
   const actor = await requireStaff();
   const m = await dashboardMetrics(actor);
+  const u = can(actor.roles, "users.stats") ? await userActivity(actor) : null;
   const stage = APPLICATION_STATUSES.map((s) => ({ label: STATUS_META[s].label, n: m.byStage.find((b) => b.status === s)?.n ?? 0 })).filter((x) => x.n > 0);
   const f = m.funnel;
   const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "—");
@@ -21,6 +22,32 @@ export default async function AdminHome() {
         {can(actor.roles, "applications.view") && <Link href="/admin/applications?mine=1">My assigned applications</Link>}
       </div>
       {!can(actor.roles, "applications.view") && <Notice tone="info">Application figures are hidden for your role.</Notice>}
+
+      {u && (
+        <section aria-labelledby="users-heading" className="space-y-3">
+          <h2 id="users-heading" className="text-xl">Website users</h2>
+          <Panel className="grid gap-6 p-5 sm:grid-cols-2 lg:grid-cols-4">
+            <Stat label="Registered users" value={u.total} sub={`${u.mobile} with mobile · ${u.google} with Google`} />
+            <Stat label="Signed in now" value={u.online} sub="Active in the last 15 minutes" />
+            <Stat label="Signed in today" value={u.today} sub={`${u.week} in the last 7 days`} />
+            <Stat label="New users, last 7 days" value={u.new7} sub={`${u.new30} in 30 days`} />
+          </Panel>
+          <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+            <Panel className="p-5">
+              <h3 className="mb-4 text-lg">Sign-ins per day, last 14 days</h3>
+              <DailyChart data={u.daily} />
+            </Panel>
+            <Panel className="p-5">
+              <h3 className="mb-4 text-lg">Sign-ins, last 30 days</h3>
+              <dl className="num grid grid-cols-2 gap-y-3 text-sm">
+                <dt className="text-muted">Mobile (SMS code)</dt><dd className="text-right font-semibold">{u.signInsMobile}</dd>
+                <dt className="text-muted">Google</dt><dd className="text-right font-semibold">{u.signInsGoogle}</dd>
+                <dt className="border-t border-line pt-3 text-muted">Total</dt><dd className="border-t border-line pt-3 text-right font-semibold">{u.signInsMobile + u.signInsGoogle}</dd>
+              </dl>
+            </Panel>
+          </div>
+        </section>
+      )}
 
       <Panel className="grid gap-6 p-5 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Submitted, last 7 days" value={m.newApps.d7} sub={`${m.newApps.d30} in 30 days`} />

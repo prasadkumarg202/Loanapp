@@ -22,6 +22,11 @@ const schema = z.object({
   /** Show the OTP on screen. Development only; refused in production. */
   OTP_DEV_ECHO: z.enum(["true", "false"]).default("false"),
   /** Bearer secret for POST /api/jobs/run (the Cloudflare cron calls it). Unset = endpoint disabled. */
+  /** Google sign-in (OAuth client from Google Cloud Console). Both must be set to show the button. */
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  /** Mobile numbers that get the super administrator role when they sign in (comma-separated). */
+  ADMIN_PHONES: z.string().optional(),
   JOBS_SECRET: z.string().min(32, "JOBS_SECRET must be at least 32 characters").optional(),
   SANDBOX_LENDER_WEBHOOK_SECRET: z.string().min(16).default("sandbox-webhook-secret-dev-only"),
 });

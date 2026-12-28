@@ -23,7 +23,7 @@ import { CREDIT_SCORE_BANDS, employmentLabel, purposeLabel } from "@/lib/domain"
 import { CONSENTS, LOAN_USES } from "@/lib/validation";
 import { stepByKey, stepByNumber, type StepKey } from "@/lib/wizard";
 import { AppError, checklistStatus, getOwnApplication, missingSections } from "@/server/applications/service";
-import { requireUser } from "@/server/auth/session";
+import { requireUserWithPhone } from "@/server/auth/session";
 import { publishedProducts } from "@/server/customer/service";
 
 export const metadata = { title: "Your application", robots: { index: false } };
@@ -33,7 +33,7 @@ const s = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 export default async function StepPage({ params, searchParams }: { params: Promise<{ id: string; step: string }>; searchParams: Promise<{ product?: string }> }) {
   const { id, step } = await params;
   const { product } = await searchParams;
-  const user = await requireUser(`/apply/${id}/${step}`);
+  const user = await requireUserWithPhone(`/apply/${id}/${step}`);
   const meta = stepByKey(step);
   if (!meta || meta.key === "mobile") notFound();
   const full = await getOwnApplication(user, id).catch((e) => (e instanceof AppError ? null : Promise.reject(e)));

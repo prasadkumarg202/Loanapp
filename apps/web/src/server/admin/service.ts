@@ -15,6 +15,41 @@ export function assertCan(actor: Actor, p: Permission) {
 
 /* ------------------------------------------------------------------ dashboard */
 
+/**
+ * Website sign-in counts for the dashboard. Aggregates only (no names or
+ * numbers), computed as a trusted system query after the permission check,
+ * because customers' sessions are otherwise private to each customer.
+ */
+export async function userActivity(actor: Actor) {
+  assertCan(actor, "users.stats");
+  return withTx({ system: true }, async (tx) => {
+    const t = await one<{ total: number; mobile: number; google: number; online: number; today: number; week: number; new7: number; new30: number }>(tx,
+      `select
+         (select count(*)::int from profiles where deleted_at is null) as total,
+         (select count(*)::int from profiles where deleted_at is null and phone is not null) as mobile,
+         (select count(*)::int from profiles where deleted_at is null and google_sub is not null) as google,
+         (select count(distinct user_id)::int from auth_sessions where revoked_at is null and expires_at > now() and last_seen_at > now() - interval '15 minutes') as online,
+         (select count(distinct user_id)::int from auth_sessions where last_seen_at > now() - interval '24 hours') as today,
+         (select count(distinct user_id)::int from auth_sessions where last_seen_at > now() - interval '7 days') as week,
+         (select count(*)::int from profiles where deleted_at is null and created_at > now() - interval '7 days') as new7,
+         (select count(*)::int from profiles where deleted_at is null and created_at > now() - interval '30 days') as new30`);
+    const byMethod = await many<{ method: "otp" | "google"; n: number }>(tx,
+      "select method, count(*)::int as n from auth_sessions where created_at > now() - interval '30 days' group by method");
+    const daily = await many<{ day: string; n: number }>(tx,
+      `select to_char(d, 'DD Mon') as day, coalesce(c.n, 0)::int as n
+       from generate_series((now() at time zone 'Asia/Kolkata')::date - 13, (now() at time zone 'Asia/Kolkata')::date, interval '1 day') d
+       left join (select (created_at at time zone 'Asia/Kolkata')::date as day, count(*) as n from auth_sessions
+                  where created_at > now() - interval '15 days' group by 1) c on c.day = d::date
+       order by d`);
+    return {
+      ...t!,
+      signInsMobile: byMethod.find((b) => b.method === "otp")?.n ?? 0,
+      signInsGoogle: byMethod.find((b) => b.method === "google")?.n ?? 0,
+      daily,
+    };
+  });
+}
+
 export async function dashboardMetrics(actor: Actor) {
   assertCan(actor, "admin.dashboard");
   return withTx({ userId: actor.id }, async (tx) => {

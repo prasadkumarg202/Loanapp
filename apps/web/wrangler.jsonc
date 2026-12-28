@@ -29,6 +29,10 @@
   // Non-secret settings. Secrets (APP_SECRET, JOBS_SECRET, TWILIO_*, RESEND_API_KEY, ...)
   // are set with `npx wrangler secret put NAME`, never here.
   "vars": {
+    // Admin numbers are NOT stored here (this repo is public). Set ADMIN_PHONES as a
+    // secret in Cloudflare: Worker → Settings → Variables and Secrets → Add → Secret.
+    // Google sign-in: set the client ID here and GOOGLE_CLIENT_SECRET as a secret.
+    // "GOOGLE_CLIENT_ID": "<id>.apps.googleusercontent.com",
     "DB_MODE": "single-role",
     "DB_SCHEMA": "project_loanapp",
     "DB_CONNECTION_MODE": "per-transaction",

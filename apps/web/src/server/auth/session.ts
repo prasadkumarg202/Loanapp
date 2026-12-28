@@ -33,6 +33,16 @@ export async function requireUser(next = "/account"): Promise<SessionUser> {
   return user;
 }
 
+/**
+ * Applying needs a verified mobile number (lenders use it). Google accounts
+ * without one are sent to verify a number first, then come back.
+ */
+export async function requireUserWithPhone(next: string): Promise<SessionUser & { phone: string }> {
+  const user = await requireUser(next);
+  if (!user.phone) redirect(`/login?addPhone=1&next=${encodeURIComponent(next)}`);
+  return user as SessionUser & { phone: string };
+}
+
 export async function requireStaff(allowed?: StaffRole[]): Promise<SessionUser> {
   const user = await requireUser("/admin");
   const ok = allowed ? user.roles.some((r) => allowed.includes(r as StaffRole)) : user.roles.length > 0;
