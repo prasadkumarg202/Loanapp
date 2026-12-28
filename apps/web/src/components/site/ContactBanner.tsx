@@ -31,7 +31,7 @@ export function ContactBanner() {
     <aside aria-label="Contact us">
     <a
       href={`tel:${tel}`}
-      className="ticker group block overflow-hidden bg-ink text-sm text-paper no-underline hover:no-underline focus-visible:outline-offset-[-3px]"
+      className="ticker group block overflow-hidden bg-red text-sm text-paper no-underline hover:no-underline focus-visible:outline-offset-[-3px]"
     >
       <div className="ticker-track flex w-max py-2 whitespace-nowrap">
         <div className="flex">{run(0)}</div>
