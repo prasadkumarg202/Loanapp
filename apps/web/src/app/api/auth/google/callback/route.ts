@@ -20,7 +20,14 @@ export async function GET(req: Request) {
   const cookie = req.headers.get("cookie")?.split(/;\s*/).find((c) => c.startsWith(`${GOOGLE_STATE_COOKIE}=`))?.slice(GOOGLE_STATE_COOKIE.length + 1);
   const result = await finishGoogleSignIn(url.searchParams, cookie ? decodeURIComponent(cookie) : undefined);
   if (!result.ok) return fail(result.reason);
-  const session = await signInWithGoogle(result.identity, req.headers.get("user-agent"));
+  let session: Awaited<ReturnType<typeof signInWithGoogle>>;
+  try {
+    session = await signInWithGoogle(result.identity, req.headers.get("user-agent"));
+  } catch (e) {
+    // e.g. the database isn't reachable: tell the visitor plainly instead of a server error.
+    console.error("google sign-in could not save the account:", (e as Error).message);
+    return fail("unavailable");
+  }
   const res = NextResponse.redirect(new URL(result.next, req.url), { headers: noStore });
   res.cookies.delete({ name: GOOGLE_STATE_COOKIE, path: "/api/auth/google" });
   res.cookies.set(SESSION_COOKIE, session.sessionToken, {

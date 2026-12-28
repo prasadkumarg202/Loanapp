@@ -10,6 +10,7 @@ const GOOGLE_ERRORS: Record<string, string> = {
   cancelled: "Google sign-in was cancelled. Try again, or use your mobile number.",
   off: "Google sign-in isn't available yet. Please use your mobile number.",
   email_unverified: "That Google account's email isn't verified. Use another account or your mobile number.",
+  unavailable: "Google sign-in isn't available right now. Please try again later or use your mobile number.",
 };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; google?: string; addPhone?: string }> }) {

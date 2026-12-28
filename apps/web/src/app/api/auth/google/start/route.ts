@@ -12,7 +12,14 @@ function safeNext(v: string | null): string {
 /** Sends the visitor to Google's account chooser. */
 export async function GET(req: Request) {
   if (!googleEnabled()) return NextResponse.redirect(new URL("/login?google=off", req.url), { headers: noStore });
-  const { url, cookie } = startGoogleSignIn(safeNext(new URL(req.url).searchParams.get("next")));
+  let started: ReturnType<typeof startGoogleSignIn>;
+  try {
+    started = startGoogleSignIn(safeNext(new URL(req.url).searchParams.get("next")));
+  } catch (e) {
+    console.error("google sign-in start failed:", (e as Error).message);
+    return NextResponse.redirect(new URL("/login?google=unavailable", req.url), { headers: noStore });
+  }
+  const { url, cookie } = started;
   const res = NextResponse.redirect(url, { headers: noStore });
   res.cookies.set(GOOGLE_STATE_COOKIE, cookie, {
     httpOnly: true,

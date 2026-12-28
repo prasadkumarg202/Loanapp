@@ -117,3 +117,14 @@ describe("sign-in counts", () => {
     await expect(userActivity(support)).rejects.toThrow();
   });
 });
+
+describe("Google sign-in setup", () => {
+  it("stays hidden until APP_SECRET is also configured", async () => {
+    const { googleEnabled } = await import("@/server/auth/google");
+    const secret = process.env.APP_SECRET;
+    expect(googleEnabled()).toBe(true);
+    delete process.env.APP_SECRET;
+    expect(googleEnabled()).toBe(false);
+    process.env.APP_SECRET = secret;
+  });
+});

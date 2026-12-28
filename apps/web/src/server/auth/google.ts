@@ -17,7 +17,9 @@ const ISSUERS = new Set(["https://accounts.google.com", "accounts.google.com"]);
 export const GOOGLE_STATE_COOKIE = "la_google_oauth";
 const STATE_TTL_SECONDS = 600;
 
-export const googleEnabled = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+/** Needs the Google client and the app's own signing secret (APP_SECRET, 32+ characters). */
+export const googleEnabled = () =>
+  !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && (process.env.APP_SECRET?.length ?? 0) >= 32);
 
 export const googleRedirectUri = () => new URL("/api/auth/google/callback", brand.siteUrl.endsWith("/") ? brand.siteUrl : `${brand.siteUrl}/`).toString();
 
