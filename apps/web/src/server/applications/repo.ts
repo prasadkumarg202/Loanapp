@@ -1,5 +1,5 @@
 import "server-only";
-import { many, one, type Tx } from "@loanapp/db";
+import { many, one, type Tx } from "@/server/db";
 import type { ApplicationStatus } from "@/lib/domain";
 import type { LoanPurpose, EmploymentType } from "@loanapp/finance";
 
@@ -15,6 +15,9 @@ export interface ApplicationRow {
   preferred_partner_id: string | null;
   has_co_applicant: boolean;
   current_step: number;
+  credit_score_band: string | null;
+  credit_concerns: string[];
+  loan_use: string | null;
   submitted_at: Date | null;
   created_at: Date;
   updated_at: Date;
@@ -59,6 +62,20 @@ export interface PropertyRow {
   pincode: string | null;
   estimated_value: number | null;
   down_payment: number;
+  land_area_acres: number | null;
+  applicant_is_agriculturist: boolean | null;
+}
+
+export interface BusinessRow {
+  business_name: string;
+  constitution: string;
+  industry: string;
+  years_in_business: number;
+  annual_turnover: number;
+  annual_net_profit: number | null;
+  udyam_registered: boolean;
+  gst_registered: boolean;
+  collateral_available: boolean;
 }
 
 export interface CoApplicantRow {
@@ -110,6 +127,7 @@ export interface FullApplication {
   incomes: IncomeRow[];
   liabilities: LiabilityRow[];
   property: PropertyRow | null;
+  business: BusinessRow | null;
   coApplicants: CoApplicantRow[];
   documents: DocumentRow[];
   tasks: TaskRow[];
@@ -121,11 +139,12 @@ export interface FullApplication {
 export async function loadApplication(tx: Tx, id: string): Promise<FullApplication | null> {
   const app = await one<ApplicationRow>(tx, "select * from applications where id = $1", [id]);
   if (!app) return null;
-  const [applicant, incomes, liabilities, property, coApplicants, documents, tasks, history, product] = await Promise.all([
+  const [applicant, incomes, liabilities, property, business, coApplicants, documents, tasks, history, product] = await Promise.all([
     one<ApplicantRow>(tx, "select full_name, date_of_birth, email::text as email, phone, residential_status, city, state, pincode from applicants where application_id = $1", [id]),
     many<IncomeRow>(tx, "select id, co_applicant_id, employment_type, employer_or_business, monthly_net_income, other_monthly_income, years_in_current_work from income_records where application_id = $1 order by created_at", [id]),
     many<LiabilityRow>(tx, "select id, liability_type, lender_name, monthly_emi, outstanding_amount from liability_records where application_id = $1 order by created_at", [id]),
-    one<PropertyRow>(tx, "select property_identified, property_type, construction_stage, seller_type, city, state, pincode, estimated_value, down_payment from property_details where application_id = $1", [id]),
+    one<PropertyRow>(tx, "select property_identified, property_type, construction_stage, seller_type, city, state, pincode, estimated_value, down_payment, land_area_acres, applicant_is_agriculturist from property_details where application_id = $1", [id]),
+    one<BusinessRow>(tx, "select business_name, constitution, industry, years_in_business, annual_turnover, annual_net_profit, udyam_registered, gst_registered, collateral_available from business_details where application_id = $1", [id]),
     many<CoApplicantRow>(tx, "select id, full_name, relationship, date_of_birth, employment_type, monthly_net_income, existing_monthly_emis from co_applicants where application_id = $1 order by created_at", [id]),
     many<DocumentRow>(tx, "select id, doc_type, version, original_filename, mime_type, size_bytes, scan_status, review_status, review_note, created_at from application_documents where application_id = $1 and deleted_at is null order by doc_type, version desc", [id]),
     many<TaskRow>(tx, "select id, title, detail, responsible, doc_type, status, created_at, completed_at from application_tasks where application_id = $1 order by status = 'open' desc, created_at desc", [id]),
@@ -138,5 +157,5 @@ export async function loadApplication(tx: Tx, id: string): Promise<FullApplicati
         )
       : Promise.resolve(null),
   ]);
-  return { app, applicant, incomes, liabilities, property, coApplicants, documents, tasks, history, product };
+  return { app, applicant, incomes, liabilities, property, business, coApplicants, documents, tasks, history, product };
 }

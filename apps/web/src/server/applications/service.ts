@@ -1,5 +1,5 @@
 import "server-only";
-import { many, one, pgCode, PgCodes, withTx, type StatusSource, type Tx } from "@loanapp/db";
+import { many, one, pgCode, PgCodes, withTx, type StatusSource, type Tx } from "@/server/db";
 import type { z } from "zod";
 import { buildChecklist, type ChecklistItem } from "@/lib/documents";
 import type { ApplicationStatus } from "@/lib/domain";
@@ -7,6 +7,8 @@ import {
   CONSENTS,
   type ConsentType,
   type basicDetailsSchema,
+  type businessSchema,
+  type loanUseSchema,
   type coApplicantsSchema,
   type incomeSchema,
   type liabilitiesSchema,
@@ -148,7 +150,7 @@ export async function saveBasicDetails(user: Actor & { phone: string }, id: stri
          state = excluded.state, pincode = excluded.pincode`,
       [id, d.fullName, d.dateOfBirth, d.email ?? "", user.phone, d.residentialStatus, d.city, d.state, d.pincode ?? ""],
     );
-    await tx.query("update profiles set full_name = coalesce(full_name, $2), email = coalesce(email, nullif($3,'')::citext) where id = $1", [user.id, d.fullName, d.email ?? ""]);
+    await tx.query("update profiles set full_name = coalesce(full_name, $2), email = coalesce(email, nullif($3,'')::text) where id = $1", [user.id, d.fullName, d.email ?? ""]);
     await advance(tx, id, 2);
   });
 }
@@ -192,8 +194,8 @@ export async function saveLoanRequirement(user: Actor, id: string, d: z.infer<ty
     try {
       await tx.query(
         `update applications set loan_purpose = $2, requested_amount = $3, tenure_months = $4,
-           preferred_product_id = $5, preferred_partner_id = $6 where id = $1`,
-        [id, d.loanPurpose, d.requestedAmount, d.tenureMonths, d.preferredProductId || null, partnerId],
+           preferred_product_id = $5, preferred_partner_id = $6, credit_score_band = $7, credit_concerns = $8 where id = $1`,
+        [id, d.loanPurpose, d.requestedAmount, d.tenureMonths, d.preferredProductId || null, partnerId, d.creditScoreBand, d.creditConcerns],
       );
     } catch (e) {
       if (pgCode(e) === PgCodes.uniqueViolation) throw new AppError("You already have a draft for that loan purpose. Continue that one instead.", "duplicate");
@@ -208,14 +210,46 @@ export async function saveProperty(user: Actor, id: string, d: z.infer<typeof pr
     await editableDraft(tx, user, id);
     const identified = d.propertyIdentified === "yes";
     await tx.query(
-      `insert into property_details (application_id, property_identified, property_type, construction_stage, seller_type, city, state, pincode, estimated_value, down_payment)
-       values ($1,$2,$3,$4,$5,nullif($6,''),nullif($7,''),nullif($8,''),$9,$10)
+      `insert into property_details (application_id, property_identified, property_type, construction_stage, seller_type, city, state, pincode, estimated_value, down_payment, land_area_acres, applicant_is_agriculturist)
+       values ($1,$2,$3,$4,$5,nullif($6,''),nullif($7,''),nullif($8,''),$9,$10,$11,$12)
        on conflict (application_id) do update set property_identified = excluded.property_identified,
          property_type = excluded.property_type, construction_stage = excluded.construction_stage,
          seller_type = excluded.seller_type, city = excluded.city, state = excluded.state, pincode = excluded.pincode,
-         estimated_value = excluded.estimated_value, down_payment = excluded.down_payment`,
+         estimated_value = excluded.estimated_value, down_payment = excluded.down_payment,
+         land_area_acres = excluded.land_area_acres, applicant_is_agriculturist = excluded.applicant_is_agriculturist`,
       [id, identified, identified ? d.propertyType : null, d.constructionStage ?? null, d.sellerType ?? null,
-       d.city ?? "", d.state ?? "", d.pincode ?? "", d.estimatedValue && d.estimatedValue > 0 ? d.estimatedValue : null, d.downPayment],
+       d.city ?? "", d.state ?? "", d.pincode ?? "", d.estimatedValue && d.estimatedValue > 0 ? d.estimatedValue : null, d.downPayment,
+       typeof d.landAreaAcres === "number" ? d.landAreaAcres : null,
+       d.applicantIsAgriculturist === "yes" ? true : d.applicantIsAgriculturist === "no" ? false : null],
+    );
+    await advance(tx, id, 6);
+  });
+}
+
+/** Step 6 for personal loans: what the money is for (no property involved). */
+export async function saveLoanUse(user: Actor, id: string, d: z.infer<typeof loanUseSchema>) {
+  await withTx({ userId: user.id }, async (tx) => {
+    await editableDraft(tx, user, id);
+    await tx.query("update applications set loan_use = $2 where id = $1", [id, d.loanUse]);
+    await advance(tx, id, 6);
+  });
+}
+
+/** Step 6 for MSME loans. */
+export async function saveBusiness(user: Actor, id: string, d: z.infer<typeof businessSchema>) {
+  await withTx({ userId: user.id }, async (tx) => {
+    await editableDraft(tx, user, id);
+    await tx.query(
+      `insert into business_details (application_id, business_name, constitution, industry, years_in_business, annual_turnover,
+         annual_net_profit, udyam_registered, gst_registered, collateral_available)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       on conflict (application_id) do update set business_name = excluded.business_name, constitution = excluded.constitution,
+         industry = excluded.industry, years_in_business = excluded.years_in_business, annual_turnover = excluded.annual_turnover,
+         annual_net_profit = excluded.annual_net_profit, udyam_registered = excluded.udyam_registered,
+         gst_registered = excluded.gst_registered, collateral_available = excluded.collateral_available`,
+      [id, d.businessName, d.constitution, d.industry, d.yearsInBusiness, d.annualTurnover,
+       typeof d.annualNetProfit === "number" ? d.annualNetProfit : null,
+       d.udyamRegistered === "yes", d.gstRegistered === "yes", d.collateralAvailable === "yes"],
     );
     await advance(tx, id, 6);
   });
@@ -257,6 +291,9 @@ export function checklistFor(full: FullApplication): ChecklistItem[] {
     residentialStatus: full.applicant?.residential_status ?? null,
     hasCoApplicant: full.app.has_co_applicant,
     propertyIdentified: full.property?.property_identified ?? false,
+    business: full.business
+      ? { udyamRegistered: full.business.udyam_registered, gstRegistered: full.business.gst_registered, constitution: full.business.constitution }
+      : null,
   });
 }
 
@@ -284,7 +321,15 @@ export function missingSections(full: FullApplication): string[] {
   if (!full.applicant) missing.push("Basic details");
   if (!full.incomes.some((i) => !i.co_applicant_id)) missing.push("Employment and income");
   if (!full.app.requested_amount || !full.app.tenure_months) missing.push("Loan requirements");
-  if (!full.property) missing.push("Property details");
+  const purpose = full.app.loan_purpose;
+  if (purpose === "personal") {
+    if (!full.app.loan_use) missing.push("What the loan is for");
+  } else if (purpose === "msme_business") {
+    if (!full.business) missing.push("Business details");
+  } else if (!full.property) {
+    missing.push(purpose === "agricultural_land" ? "Land details" : purpose === "plot_purchase" ? "Plot details" : "Property details");
+  }
+  if (!full.app.credit_score_band) missing.push("Credit history (in loan requirements)");
   if (full.app.current_step < 5) missing.push("Existing loans (confirm even if none)");
   if (full.app.current_step < 8) missing.push("Co-applicant (choose yes or no)");
   return missing;

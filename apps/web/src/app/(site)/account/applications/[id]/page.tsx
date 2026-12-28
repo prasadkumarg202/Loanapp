@@ -7,7 +7,8 @@ import { StatusBadge, WHO_LABEL } from "@/components/account/StatusBadge";
 import { Timeline } from "@/components/account/Timeline";
 import { WithdrawForm } from "@/components/account/WithdrawForm";
 import { Badge, Button, Notice, Panel, cn } from "@/components/ui";
-import { employmentLabel, purposeLabel, STATUS_META, TERMINAL_STATUSES } from "@/lib/domain";
+import { CREDIT_SCORE_BANDS, employmentLabel, purposeLabel, STATUS_META, TERMINAL_STATUSES } from "@/lib/domain";
+import { LOAN_USES } from "@/lib/validation";
 import { AppError, checklistStatus, getOwnApplication } from "@/server/applications/service";
 import { requireUser } from "@/server/auth/session";
 
@@ -91,7 +92,12 @@ export default async function ApplicationDetail({ params, searchParams }: { para
             ["Location", full.applicant ? `${full.applicant.city}, ${full.applicant.state}` : "—"],
             ["Income", full.incomes.filter((i) => !i.co_applicant_id).map((i) => `${employmentLabel(i.employment_type)}, ${formatINR(i.monthly_net_income)} a month`).join("; ") || "—"],
             ["Existing EMIs", full.liabilities.length ? formatINR(full.liabilities.reduce((s, l) => s + l.monthly_emi, 0)) + " a month" : "None"],
-            ["Property", full.property?.property_identified ? `${full.property.city ?? ""}${full.property.estimated_value ? `, ${formatINR(full.property.estimated_value)}` : ""}` : "Not chosen yet"],
+            ["Credit history (as you told us)", CREDIT_SCORE_BANDS.find((b) => b.value === app.credit_score_band)?.label ?? "—"],
+            ...(app.loan_purpose === "personal"
+              ? [["Loan use", LOAN_USES.find(([v]) => v === app.loan_use)?.[1] ?? "—"]]
+              : app.loan_purpose === "msme_business"
+                ? [["Business", full.business ? `${full.business.business_name}, turnover ${formatINR(full.business.annual_turnover)}` : "—"]]
+                : [["Property", full.property?.property_identified ? `${full.property.city ?? ""}${full.property.estimated_value ? `, ${formatINR(full.property.estimated_value)}` : ""}${full.property.land_area_acres ? `, ${full.property.land_area_acres} acres` : ""}` : "Not chosen yet"]]),
             ["Co-applicants", full.coApplicants.map((c) => `${c.full_name} (${c.relationship})`).join(", ") || "None"],
             ["Lender preference", full.product ? `${full.product.partner_name} — ${full.product.name}` : "Not chosen"],
           ].map(([k, v]) => (

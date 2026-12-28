@@ -14,6 +14,7 @@ const NAV: { href: string; label: string; perm: Permission }[] = [
   { href: "/admin/tickets", label: "Support tickets", perm: "tickets.view" },
   { href: "/admin/lenders", label: "Lenders and rates", perm: "lenders.view" },
   { href: "/admin/integrations", label: "Integrations", perm: "integrations.view" },
+  { href: "/admin/seo", label: "SEO and indexing", perm: "seo.manage" },
   { href: "/admin/audit", label: "Audit log", perm: "audit.view" },
   { href: "/admin/users", label: "Staff and privacy", perm: "users.manage" },
 ];

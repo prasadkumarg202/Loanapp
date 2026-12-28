@@ -1,5 +1,5 @@
 import "server-only";
-import { many, one, pgCode, PgCodes, withTx } from "@loanapp/db";
+import { many, one, pgCode, PgCodes, withTx } from "@/server/db";
 import type { ApplicationStatus } from "@/lib/domain";
 import { audit } from "../audit";
 import { can, type Permission } from "../auth/permissions";
@@ -7,6 +7,7 @@ import { AppError, reevaluateDocuments, transition, type Actor } from "../applic
 import { loadApplication } from "../applications/repo";
 import { notify } from "../notifications/service";
 import { revokeAllSessions } from "../auth/otp";
+import { queueIndex } from "../seo/indexing";
 
 export function assertCan(actor: Actor, p: Permission) {
   if (!can(actor.roles, p)) throw new AppError("You don't have permission to do that", "forbidden");
@@ -74,6 +75,8 @@ export interface QueueFilters {
   to?: string;
   partnerId?: string;
   mine?: boolean;
+  purpose?: string;
+  lowScore?: boolean;
 }
 
 export async function searchApplications(actor: Actor, f: QueueFilters, limit = 50) {
@@ -90,6 +93,8 @@ export async function searchApplications(actor: Actor, f: QueueFilters, limit = 
   if (f.to) where.push(`a.created_at < (${p(f.to)}::date + 1)`);
   if (f.partnerId) where.push(`a.preferred_partner_id = ${p(f.partnerId)}`);
   if (f.mine) where.push(`asg.assignee_user_id = ${p(actor.id)}`);
+  if (f.purpose) where.push(`a.loan_purpose = ${p(f.purpose)}`);
+  if (f.lowScore) where.push(`(a.credit_score_band in ('below_650','650_699','no_history') or exists (select 1 from unnest(a.credit_concerns) c where c <> 'report_error'))`);
   return withTx({ userId: actor.id }, (tx) =>
     many<{ id: string; reference_no: string; status: ApplicationStatus; loan_purpose: string; requested_amount: number | null; full_name: string | null; created_at: Date; submitted_at: Date | null; assignee: string | null; partner: string | null; open_tasks: number }>(
       tx,
@@ -224,9 +229,9 @@ export async function listCatalogue(actor: Actor) {
   return withTx({ userId: actor.id }, async (tx) => ({
     partners: await many<{ id: string; name: string; lender_type: string; authorization_status: string; integration_status: string; adapter_key: string | null; display_allowed: boolean; website: string | null }>(
       tx, "select id, name, lender_type, authorization_status, integration_status, adapter_key, display_allowed, website from lender_partners order by name"),
-    products: await many<{ id: string; partner_id: string; partner: string; name: string; data_status: string; is_published: boolean; rate_min: number | null; rate_max: number | null; source_url: string | null; verified_on: string | null; effective_from: string | null; purposes: string[] }>(
+    products: await many<{ id: string; partner_id: string; partner: string; name: string; data_status: string; is_published: boolean; considers_low_credit_score: boolean; rate_min: number | null; rate_max: number | null; source_url: string | null; verified_on: string | null; effective_from: string | null; purposes: string[] }>(
       tx,
-      `select p.id, p.partner_id, lp.name as partner, p.name, p.data_status, p.is_published, p.purposes,
+      `select p.id, p.partner_id, lp.name as partner, p.name, p.data_status, p.is_published, p.purposes, p.considers_low_credit_score,
               r.rate_min_percent as rate_min, r.rate_max_percent as rate_max, r.source_url, r.verified_on, r.effective_from
        from lender_products p join lender_partners lp on lp.id = p.partner_id
        left join lateral (select * from rate_history rh where rh.product_id = p.id order by effective_from desc, created_at desc limit 1) r on true
@@ -247,6 +252,7 @@ export async function addRateRecord(actor: Actor, productId: string, r: { rateMi
       [productId, r.rateMin, r.rateMax, r.effectiveFrom, r.sourceUrl, r.verifiedOn, actor.id, r.note],
     );
     await tx.query("update lender_products set data_status = $2 where id = $1", [productId, r.dataStatus]);
+    await queueIndex(tx, ["/compare-home-loans", "/interest-rates-and-charges"], "updated");
     await audit(tx, { actorUserId: actor.id, actorRoles: actor.roles, action: "lender.rate_update", entityType: "lender_product", entityId: productId, metadata: { rateMin: r.rateMin, rateMax: r.rateMax, dataStatus: r.dataStatus, sourceUrl: r.sourceUrl || null } });
   });
 }
@@ -255,7 +261,18 @@ export async function setProductPublished(actor: Actor, productId: string, publi
   assertCan(actor, "lenders.manage");
   await withTx({ userId: actor.id }, async (tx) => {
     await tx.query("update lender_products set is_published = $2 where id = $1", [productId, published]);
+    // Comparison and rates pages change; tell search engines.
+    await queueIndex(tx, ["/compare-home-loans", "/interest-rates-and-charges", "/loans"], "updated");
     await audit(tx, { actorUserId: actor.id, actorRoles: actor.roles, action: published ? "lender.product_publish" : "lender.product_unpublish", entityType: "lender_product", entityId: productId });
+  });
+}
+
+/** Only set when the lender has said in writing that it considers low or thin credit histories. */
+export async function setProductLowScore(actor: Actor, productId: string, value: boolean) {
+  assertCan(actor, "lenders.manage");
+  await withTx({ userId: actor.id }, async (tx) => {
+    await tx.query("update lender_products set considers_low_credit_score = $2 where id = $1", [productId, value]);
+    await audit(tx, { actorUserId: actor.id, actorRoles: actor.roles, action: "lender.product_low_score", entityType: "lender_product", entityId: productId, metadata: { value } });
   });
 }
 

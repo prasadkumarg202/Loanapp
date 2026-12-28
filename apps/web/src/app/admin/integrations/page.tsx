@@ -1,4 +1,4 @@
-import { many, withTx } from "@loanapp/db";
+import { many, withTx } from "@/server/db";
 import { Badge, Panel } from "@/components/ui";
 import { registeredAdapters } from "@/server/lenders/registry";
 import { requireStaff } from "@/server/auth/session";

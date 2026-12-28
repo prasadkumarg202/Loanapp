@@ -1,6 +1,6 @@
 # LoanApp — home loan comparison and application platform (MVP)
 
-An independent, mobile-first platform for Indian home-loan customers: estimate EMI and eligibility, compare lenders on identical assumptions, apply once through a resumable 10-step application, upload documents securely, and follow every step until the lender decides. Operations staff work applications through a role-protected portal.
+An independent, mobile-first loan platform for India: home loans, plot loans, farm land loans, loans against property, personal loans and MSME business loans. Customers estimate EMI and eligibility, compare lenders on identical assumptions, apply once through a resumable 10-step application, upload documents securely, and follow every step until the lender decides. Applicants with low or no credit scores can say so and are pointed to lenders that consider them. Operations staff work applications through a role-protected portal.
 
 "LoanApp" is a placeholder brand. Set `NEXT_PUBLIC_BRAND_NAME` to rename it everywhere.
 
@@ -10,8 +10,10 @@ An independent, mobile-first platform for Indian home-loan customers: estimate E
 
 | Area | What works |
 |---|---|
-| Public site | Homepage with live repayment sheet, 7 loan-purpose pages, applicant guides (salaried, self-employed, NRI), 7 education guides, FAQ, rates and charges, documents checklist builder, contact, legal drafts, sitemap, robots, structured data |
-| Calculators | EMI with month/year amortization, chart and CSV download; prepayment simulator (reduce tenure vs reduce EMI); indicative eligibility with co-applicant scenario and every step of the working shown; balance transfer with break-even; property cost planner; down-payment savings planner |
+| Loan types | Home purchase, construction, plot + construction, renovation, balance transfer, top-up; plot purchase; agricultural land; loan against property; personal; MSME business. Step 6 of the application adapts: property, plot, land (area, agriculturist status), what a personal loan is for, or business details (Udyam, GST, turnover). |
+| Low credit scores | Self-declared score band and history in the application (never presented as a bureau result), a "considers low scores" flag on products, comparison and staff filters, and a guide covering report disputes, realistic options and scam warnings |
+| Public site | Homepage with live repayment sheet, loans hub, 12 loan landing pages, applicant guides (salaried, self-employed, NRI), 7 education guides, FAQ, rates and charges, documents checklist builder, contact, legal drafts, sitemap, robots, structured data |
+| Calculators | EMI with month/year amortization, chart and CSV download; prepayment simulator (reduce tenure vs reduce EMI); indicative eligibility for home, personal, plot, farm land and property loans with every step of the working shown; balance transfer with break-even; property cost planner; down-payment savings planner |
 | Comparison | Every product priced on the same amount, tenure and fee assumptions; sort by total cost, EMI, fees or rate; data status, verification date and source per product |
 | Customer | OTP sign-in, 10-step resumable application with autosave and duplicate detection, document upload with versioning, consent records, idempotent submission, timeline showing who acts next, tasks, support tickets, notification preferences, consent withdrawal, account deletion request |
 | Operations | Dashboard (stages, funnel, partner volume, referrals, backlog, failures), queue with search and date presets, application workbench (completeness, document review, stage changes, information requests, owner assignment, internal notes, send to lender, audit trail), lenders and rate history, tickets, audit log, staff roles, privacy requests, integration health |
@@ -67,7 +69,7 @@ Financial maths lives only in `packages/finance`; UI components call it, never r
 4. **Migrate and seed**
    ```bash
    pnpm db:migrate      # applies packages/db/migrations in order, refuses edited migrations
-   pnpm db:seed         # demo staff, fictional lenders, illustrative products
+   pnpm db:seed         # fictional lenders and illustrative products; demo staff only on localhost
    # pnpm db:reset      # drop + migrate + seed (refuses anything that looks like production)
    ```
 
@@ -77,6 +79,8 @@ Financial maths lives only in `packages/finance`; UI components call it, never r
    ```
 
 ### Demo sign-ins (development only)
+
+`pnpm db:seed` creates these accounts only when the database host is `localhost` (or `SEED_DEMO_USERS=true`). They use well-known numbers, so never create them in a shared or production database.
 
 With `OTP_DEV_ECHO=true`, the sign-in page shows the code on screen instead of sending an SMS. This flag is refused when `NODE_ENV=production`.
 
@@ -97,7 +101,7 @@ To see the whole lifecycle: apply as a customer, then as the operations manager 
 
 ```bash
 pnpm turbo run check-types lint build --force   # all packages, no cache
-pnpm test                                      # finance unit tests + web integration tests
+pnpm test                                      # 44 finance unit tests + 62 web integration tests
 ```
 
 Integration tests reset and use `loanapp_test` (override with `TEST_DATABASE_URL` / `TEST_DATABASE_OWNER_URL`; the setup refuses database names without "test").
@@ -117,11 +121,20 @@ pnpm --filter @loanapp/web jobs
 ```
 Retries failed notifications, sends opt-in draft reminders (at most weekly), and purges records past their retention date. Run it every 15 minutes from cron or a scheduler.
 
-## Deployment notes
+## Upgrading a deployed instance
 
-Not yet deployed or tested on any host. What a production deployment needs is in [docs/PRODUCTION-READINESS.md](docs/PRODUCTION-READINESS.md); the important constraints:
+See [docs/UPGRADE-2026-10-loan-types.md](docs/UPGRADE-2026-10-loan-types.md) for the release that added personal, MSME, plot and farm land loans.
 
-- **Storage**: the `local` driver writes to the server's disk. That's fine on a VM or container with a persistent volume, but **does not work on Cloudflare Workers/Pages**. The S3/R2 driver is an explicit stub that fails closed until implemented.
-- **Database**: needs a direct Postgres connection as the non-owner app role. On Cloudflare this means Hyperdrive; on Supabase use the database connection string with a dedicated role, not the service-role API key.
-- **Secrets** (`APP_SECRET`, database URLs, provider keys) go into the host's secret store (e.g. Cloudflare's secret fields or `wrangler secret put`), never into files in the repo or browser-exposed `NEXT_PUBLIC_*` variables.
-- **Malware scanning**: production refuses uploads unless `CLAMAV_HOST` points at a clamd instance.
+## SEO from the admin panel
+
+Admin → **SEO and indexing** (roles: Super administrator, SEO manager): per-page titles, descriptions, keywords, extra content and FAQs, keyword landing pages, a live SEO checker, sitemap/robots, Search Console verification, and automatic IndexNow notifications that queue changes and retry by themselves after rate limits (429). See [docs/SEO-ADMIN.md](docs/SEO-ADMIN.md).
+
+## Deployment
+
+**Cloudflare Workers with the database on AapStack**: see [docs/DEPLOY-CLOUDFLARE.md](docs/DEPLOY-CLOUDFLARE.md). The AapStack tables are created. The Worker build is tested locally in Cloudflare's runtime. It isn't deployed yet: the AapStack database must first be reachable from Cloudflare (Cloudflare Tunnel), and R2, SMS and a malware scanner are needed for sign-in and uploads.
+
+Database modes:
+- `DB_MODE=standard` (default): separate owner and app roles, schema `public`.
+- `DB_MODE=single-role` with `DB_SCHEMA=<schema>`: hosts like AapStack that give one role per project schema. RLS is forced on the owner, and gateway roles are locked out.
+
+Secrets (`APP_SECRET`, `JOBS_SECRET`, database URLs, provider keys) go into the host's secret store (`wrangler secret put`), never into files in the repo or `NEXT_PUBLIC_*` variables. More in [docs/PRODUCTION-READINESS.md](docs/PRODUCTION-READINESS.md).

@@ -1,26 +1,40 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "loanapp",
-  "main": ".open-next/worker.js",
-  "compatibility_date": "2025-09-15",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-  "assets": {
-    "directory": ".open-next/assets",
-    "binding": "ASSETS"
-  },
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "loanapp" }],
   "observability": { "enabled": true },
 
-  // Private bucket for customer documents (STORAGE_DRIVER=r2). Never make it public.
+  // Every 15 minutes: notification retries, draft reminders, retention purge.
+  "triggers": { "crons": ["*/15 * * * *"] },
+
+  // Postgres through Hyperdrive. Create it on your own machine with
+  //   npx wrangler hyperdrive create loanapp-db --connection-string="<from AapStack>"
+  // and paste the id it prints here. The connection string never goes in this file.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "REPLACE_WITH_HYPERDRIVE_ID"
+      // For `npm run preview`, set CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE
+      // in your shell to a local database instead of putting a password here.
+    }
+  ],
+
+  // Private bucket for applicant documents. Never enable public access on it.
   "r2_buckets": [{ "binding": "DOCUMENTS", "bucket_name": "loanapp-documents" }],
 
-  // Database. Once the AapStack Postgres is reachable from the internet, create a
-  // Hyperdrive config with the loanapp_app connection string and paste its id:
-  //   npx wrangler hyperdrive create loanapp-db --connection-string="postgres://loanapp_app:...@host:5432/db?sslmode=require"
-  // Without HYPERDRIVE the app falls back to the DATABASE_URL secret.
-  // "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "<hyperdrive-id>" }],
-
-  // Secrets are never stored here. Set them with:
-  //   npx wrangler secret put APP_SECRET
-  //   npx wrangler secret put DATABASE_URL
+  // Non-secret settings. Secrets (APP_SECRET, JOBS_SECRET, TWILIO_*, RESEND_API_KEY, ...)
+  // are set with `npx wrangler secret put NAME`, never here.
+  "vars": {
+    "DB_MODE": "single-role",
+    "DB_SCHEMA": "project_loanapp",
+    "DB_CONNECTION_MODE": "per-transaction",
+    "STORAGE_DRIVER": "r2",
+    "NOTIFICATIONS_MODE": "mock",
+    "SMS_PROVIDER": "none",
+    "EMAIL_PROVIDER": "none"
+  }
 }

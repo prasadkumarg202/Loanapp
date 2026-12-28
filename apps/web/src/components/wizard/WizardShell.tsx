@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Check } from "lucide-react";
 import { Container } from "@/components/ui";
 import { purposeLabel } from "@/lib/domain";
-import { WIZARD_STEPS, type StepKey } from "@/lib/wizard";
+import { WIZARD_STEPS, stepLabel, type StepKey } from "@/lib/wizard";
 
 export function WizardShell({
   appId,
@@ -30,7 +30,7 @@ export function WizardShell({
       </div>
       <div className="grid gap-10 lg:grid-cols-[240px_1fr]">
         <nav aria-label="Application steps">
-          <p className="mb-3 text-sm font-semibold lg:hidden">Step {active.n} of {WIZARD_STEPS.length}: {active.label}</p>
+          <p className="mb-3 text-sm font-semibold lg:hidden">Step {active.n} of {WIZARD_STEPS.length}: {stepLabel(active.key, purpose)}</p>
           <div className="h-1.5 overflow-hidden rounded-full bg-line lg:hidden" aria-hidden>
             <div className="h-full bg-blue" style={{ width: `${(active.n / WIZARD_STEPS.length) * 100}%` }} />
           </div>
@@ -41,10 +41,10 @@ export function WizardShell({
               const reachable = s.n > 1 && s.n <= reached;
               const inner = (
                 <>
-                  <span className={`num flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold ${isCurrent ? "border-blue bg-blue text-white" : done ? "border-teal bg-teal-tint text-teal" : "border-line-strong text-muted"}`}>
+                  <span className={`num flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold ${isCurrent ? "border-blue bg-blue text-white" : done ? "border-teal bg-teal-tint text-teal-text" : "border-line-strong text-muted"}`}>
                     {done && !isCurrent ? <Check size={13} strokeWidth={3} /> : s.n}
                   </span>
-                  <span className={isCurrent ? "font-semibold text-ink" : done ? "text-ink-soft" : "text-muted"}>{s.label}</span>
+                  <span className={isCurrent ? "font-semibold text-ink" : done ? "text-ink-soft" : "text-muted"}>{stepLabel(s.key, purpose)}</span>
                 </>
               );
               return (
@@ -60,7 +60,7 @@ export function WizardShell({
           </ol>
         </nav>
         <section aria-labelledby="step-title" className="min-w-0 max-w-2xl">
-          <h1 id="step-title" className="text-3xl">{active.label}</h1>
+          <h1 id="step-title" className="text-3xl">{stepLabel(active.key, purpose)}</h1>
           <div className="mt-6">{children}</div>
         </section>
       </div>

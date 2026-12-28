@@ -1,14 +1,46 @@
 import type { EmploymentType, LoanPurpose } from "@loanapp/finance";
 
-export const LOAN_PURPOSES: { value: LoanPurpose; label: string; short: string; href: string }[] = [
-  { value: "purchase", label: "Home purchase", short: "Buy a ready or under-construction home", href: "/home-loans" },
-  { value: "construction", label: "Home construction", short: "Build on land you already own", href: "/home-construction-loan" },
-  { value: "plot_construction", label: "Plot + construction", short: "Buy a plot and build on it", href: "/plot-and-construction-loan" },
-  { value: "renovation", label: "Renovation", short: "Repair, extend or upgrade your home", href: "/home-renovation-loan" },
-  { value: "balance_transfer", label: "Balance transfer", short: "Move an existing loan to a lower cost", href: "/balance-transfer-calculator" },
-  { value: "top_up", label: "Top-up loan", short: "Extra funds on an existing home loan", href: "/home-loan-top-up" },
-  { value: "loan_against_property", label: "Loan against property", short: "Borrow against a property you own", href: "/loan-against-property" },
+export type PurposeGroup = "home" | "property" | "personal_business";
+
+export const LOAN_PURPOSES: { value: LoanPurpose; label: string; short: string; href: string; group: PurposeGroup }[] = [
+  { value: "purchase", label: "Home purchase", short: "Buy a ready or under-construction home", href: "/home-loans", group: "home" },
+  { value: "construction", label: "Home construction", short: "Build on land you already own", href: "/home-construction-loan", group: "home" },
+  { value: "plot_construction", label: "Plot + construction", short: "Buy a plot and build on it", href: "/plot-and-construction-loan", group: "home" },
+  { value: "renovation", label: "Renovation", short: "Repair, extend or upgrade your home", href: "/home-renovation-loan", group: "home" },
+  { value: "balance_transfer", label: "Balance transfer", short: "Move an existing loan to a lower cost", href: "/balance-transfer-calculator", group: "home" },
+  { value: "top_up", label: "Top-up loan", short: "Extra funds on an existing home loan", href: "/home-loan-top-up", group: "home" },
+  { value: "plot_purchase", label: "Plot loan", short: "Buy a residential plot now, build later", href: "/plot-loans", group: "property" },
+  { value: "agricultural_land", label: "Farm land loan", short: "Buy agricultural land", href: "/agricultural-land-loans", group: "property" },
+  { value: "loan_against_property", label: "Loan against property", short: "Borrow against a property you own", href: "/loan-against-property", group: "property" },
+  { value: "personal", label: "Personal loan", short: "Wedding, medical, education or other needs", href: "/personal-loans", group: "personal_business" },
+  { value: "msme_business", label: "MSME business loan", short: "Working capital, machinery or expansion", href: "/msme-business-loans", group: "personal_business" },
 ];
+
+export const PURPOSE_GROUPS: { key: PurposeGroup; label: string }[] = [
+  { key: "home", label: "Home loans" },
+  { key: "property", label: "Land and property" },
+  { key: "personal_business", label: "Personal and business" },
+];
+
+export const CREDIT_SCORE_BANDS = [
+  { value: "750_plus", label: "750 or above" },
+  { value: "700_749", label: "700 to 749" },
+  { value: "650_699", label: "650 to 699" },
+  { value: "below_650", label: "Below 650" },
+  { value: "no_history", label: "No credit history yet" },
+  { value: "unknown", label: "I don't know" },
+] as const;
+
+export const CREDIT_CONCERNS = [
+  { value: "late_payments", label: "Late or missed EMI or card payments" },
+  { value: "settled", label: "A loan or card was settled for less than owed" },
+  { value: "written_off", label: "A loan was written off" },
+  { value: "overdue_now", label: "I have an overdue loan right now" },
+  { value: "report_error", label: "I think my credit report has a mistake" },
+] as const;
+
+export const lowScoreProfile = (band: string | null | undefined, concerns: string[] = []) =>
+  band === "below_650" || band === "650_699" || band === "no_history" || concerns.some((c) => c !== "report_error");
 
 export const purposeLabel = (p: string) => LOAN_PURPOSES.find((x) => x.value === p)?.label ?? p;
 
@@ -81,6 +113,7 @@ export const STAFF_ROLES = [
   "partner_manager",
   "support_agent",
   "auditor",
+  "seo_manager",
 ] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 
@@ -92,6 +125,7 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
   partner_manager: "Partner manager",
   support_agent: "Customer support agent",
   auditor: "Read-only auditor",
+  seo_manager: "SEO manager",
 };
 
 export const INDIAN_STATES = [

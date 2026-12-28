@@ -4,7 +4,8 @@ import { useActionState, useState } from "react";
 import { formatINRCompact } from "@loanapp/finance";
 import type { StepState } from "@/app/actions/apply";
 import { Button, Field, Input, MoneyInput, Notice, Select } from "@/components/ui";
-import { EMPLOYMENT_TYPES, INDIAN_STATES, LOAN_PURPOSES } from "@/lib/domain";
+import { CREDIT_CONCERNS, CREDIT_SCORE_BANDS, EMPLOYMENT_TYPES, INDIAN_STATES, LOAN_PURPOSES, PURPOSE_GROUPS, lowScoreProfile } from "@/lib/domain";
+import { LOAN_USES } from "@/lib/validation";
 import { prevStep, type StepKey } from "@/lib/wizard";
 
 type Action = (s: StepState, f: FormData) => Promise<StepState>;
@@ -171,34 +172,102 @@ export function LiabilitiesForm({ appId, action, items }: { appId: string; actio
 }
 
 /* ---------------------------------------------------------------- Step 5 */
-export function LoanForm({ appId, action, d, products }: { appId: string; action: Action; d: Record<string, string>; products: { id: string; label: string; purposes: string[]; illustrative: boolean }[] }) {
+const SHORT_TERM = ["personal", "msme_business"];
+
+export function LoanForm({
+  appId,
+  action,
+  d,
+  products,
+}: {
+  appId: string;
+  action: Action;
+  d: { loanPurpose?: string; requestedAmount?: string; tenureMonths?: string; preferredProductId?: string; creditScoreBand?: string; creditConcerns?: string[] };
+  products: { id: string; label: string; purposes: string[]; illustrative: boolean; lowScore: boolean }[];
+}) {
   const { state, formAction, pending, err, a11y } = useStep(action);
   const [purpose, setPurpose] = useState(d.loanPurpose || "purchase");
   const [amount, setAmount] = useState(d.requestedAmount || "");
-  const [years, setYears] = useState(d.tenureYears || "20");
+  const initialMonths = Number(d.tenureMonths || 0);
+  const [months, setMonths] = useState(initialMonths || (SHORT_TERM.includes(d.loanPurpose ?? "") ? 36 : 240));
+  const [band, setBand] = useState(d.creditScoreBand ?? "");
+  const [concerns, setConcerns] = useState<string[]>(d.creditConcerns ?? []);
+  const short = SHORT_TERM.includes(purpose);
+  const unit = short ? "months" : "years";
+  const shown = short ? months : Math.round(months / 12);
+  const presets = short ? [12, 24, 36, 48, 60] : [10, 15, 20, 25, 30];
   const options = products.filter((p) => p.purposes.includes(purpose));
+  const low = lowScoreProfile(band, concerns);
+  const amt = Number(amount.replace(/\D/g, ""));
   return (
     <form action={formAction} className="space-y-5" noValidate>
       <Field label="What is the loan for?" htmlFor="loanPurpose" error={err("loanPurpose")}>
-        <Select id="loanPurpose" name="loanPurpose" value={purpose} onChange={(e) => setPurpose(e.target.value)}>
-          {LOAN_PURPOSES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+        <Select id="loanPurpose" name="loanPurpose" value={purpose} onChange={(e) => {
+          const next = e.target.value;
+          setPurpose(next);
+          if (SHORT_TERM.includes(next) && months > 84) setMonths(36);
+          if (!SHORT_TERM.includes(next) && months < 60) setMonths(120);
+        }}>
+          {PURPOSE_GROUPS.map((g) => (
+            <optgroup key={g.key} label={g.label}>
+              {LOAN_PURPOSES.filter((p) => p.group === g.key).map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+            </optgroup>
+          ))}
         </Select>
       </Field>
-      <Field label="Loan amount you need" htmlFor="requestedAmount" error={err("requestedAmount")} hint={Number(amount.replace(/\D/g, "")) > 0 ? formatINRCompact(Number(amount.replace(/\D/g, ""))) : "Not sure? Use the eligibility estimate first."}>
+      <Field label="Loan amount you need" htmlFor="requestedAmount" error={err("requestedAmount")} hint={amt > 0 ? formatINRCompact(amt) : "Not sure? Use the eligibility estimate first."}>
         <MoneyInput id="requestedAmount" name="requestedAmount" value={amount} onChange={(e) => setAmount(e.target.value)} {...a11y("requestedAmount")} required />
       </Field>
-      <Field label="Tenure (years)" htmlFor="tenureYears" error={err("tenureMonths")}>
-        <Input id="tenureYears" name="tenureYears" inputMode="numeric" value={years} onChange={(e) => setYears(e.target.value.replace(/\D/g, ""))} className="max-w-[120px]" {...a11y("tenureMonths")} required />
+      <input type="hidden" name="tenureUnit" value={unit} />
+      <Field label={`Tenure (${unit})`} htmlFor="tenure" error={err("tenureMonths")}>
+        <Input id="tenure" name="tenure" inputMode="numeric" value={shown || ""} onChange={(e) => {
+          const n = Number(e.target.value.replace(/\D/g, "")) || 0;
+          setMonths(short ? n : n * 12);
+        }} className="max-w-[120px]" {...a11y("tenureMonths")} required />
         <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label="Tenure presets">
-          {[10, 15, 20, 25, 30].map((y) => (
-            <button key={y} type="button" aria-pressed={years === String(y)} onClick={() => setYears(String(y))} className="rounded-full border border-line px-2.5 py-0.5 text-xs text-ink-soft aria-pressed:border-blue aria-pressed:bg-sky aria-pressed:text-blue-dark">{y} years</button>
+          {presets.map((v) => (
+            <button key={v} type="button" aria-pressed={shown === v} onClick={() => setMonths(short ? v : v * 12)} className="rounded-full border border-line px-2.5 py-0.5 text-xs text-ink-soft aria-pressed:border-blue aria-pressed:bg-sky aria-pressed:text-blue-dark">
+              {short ? `${v} months` : `${v} years`}
+            </button>
           ))}
         </div>
       </Field>
+
+      <fieldset className="space-y-3 rounded-lg border border-line p-4">
+        <legend className="px-1 font-semibold">Your credit history</legend>
+        <p className="text-sm text-muted">Tell us what you know. We don&apos;t check your credit report here, and a low score doesn&apos;t stop you applying — it helps us point you to lenders who consider it.</p>
+        <div role="radiogroup" aria-label="Credit score" className="grid gap-2 sm:grid-cols-2">
+          {CREDIT_SCORE_BANDS.map((b) => (
+            <label key={b.value} className="flex items-center gap-2 rounded-md border border-line px-3 py-2 text-sm has-[:checked]:border-blue has-[:checked]:bg-sky">
+              <input type="radio" name="creditScoreBand" value={b.value} checked={band === b.value} onChange={() => setBand(b.value)} className="h-4 w-4 accent-blue" />
+              {b.label}
+            </label>
+          ))}
+        </div>
+        {err("creditScoreBand") && <p className="text-sm text-red" role="alert">Choose the option closest to your score</p>}
+        <fieldset className="space-y-1.5 pt-2">
+          <legend className="text-sm font-semibold">Anything in your credit history we should know? (optional)</legend>
+          {CREDIT_CONCERNS.map((c) => (
+            <label key={c.value} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="creditConcerns" value={c.value} checked={concerns.includes(c.value)} onChange={(e) => setConcerns(e.target.checked ? [...concerns, c.value] : concerns.filter((x) => x !== c.value))} className="h-4 w-4 accent-blue" />
+              {c.label}
+            </label>
+          ))}
+        </fieldset>
+        {low && (
+          <Notice tone="info" title="You can still apply">
+            Some lenders consider lower scores, often with a co-applicant, security or a smaller amount. Products marked &quot;considers low scores&quot; below are a better fit. <Link href="/low-credit-score-loans">What helps with a low score</Link>
+          </Notice>
+        )}
+        {concerns.includes("report_error") && (
+          <Notice tone="info">You can dispute a mistake directly with the credit bureau for free. Our guide explains how.</Notice>
+        )}
+      </fieldset>
+
       <Field label="Preferred lender product (optional)" htmlFor="preferredProductId" error={err("preferredProductId")} hint="Leave as 'Decide later' to choose after verification.">
         <Select id="preferredProductId" name="preferredProductId" defaultValue={d.preferredProductId ?? ""}>
           <option value="">Decide later</option>
-          {options.map((p) => <option key={p.id} value={p.id}>{p.label}{p.illustrative ? " (demo data)" : ""}</option>)}
+          {options.map((p) => <option key={p.id} value={p.id}>{p.label}{p.lowScore ? " — considers low scores" : ""}{p.illustrative ? " (demo data)" : ""}</option>)}
         </Select>
       </Field>
       <Footer appId={appId} step="loan" pending={pending} message={state.message} />
@@ -206,61 +275,177 @@ export function LoanForm({ appId, action, d, products }: { appId: string; action
   );
 }
 
-/* ---------------------------------------------------------------- Step 6 */
-export function PropertyForm({ appId, action, d }: { appId: string; action: Action; d: Record<string, string> }) {
+/* ---------------------------------------------------------------- Step 6 (home, plot, land, property-backed) */
+const PROPERTY_TYPES = [["apartment", "Apartment / flat"], ["independent_house", "Independent house"], ["villa", "Villa"], ["plot", "Plot"], ["commercial", "Commercial"], ["other", "Other"]] as const;
+
+export function PropertyForm({ appId, action, d, purpose }: { appId: string; action: Action; d: Record<string, string>; purpose: string }) {
   const { state, formAction, pending, err, a11y } = useStep(action);
-  const [identified, setIdentified] = useState(d.propertyIdentified || "yes");
+  const plot = purpose === "plot_purchase";
+  const land = purpose === "agricultural_land";
+  const lap = purpose === "loan_against_property";
+  const [identified, setIdentified] = useState(lap ? "yes" : d.propertyIdentified || "yes");
+  const noun = land ? "land" : plot ? "plot" : "property";
   return (
     <form action={formAction} className="space-y-5" noValidate>
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-semibold">Have you chosen the property?</legend>
-        <div className="flex gap-6">
-          {[["yes", "Yes"], ["no", "Not yet"]].map(([v, l]) => (
-            <label key={v} className="flex items-center gap-2"><input type="radio" name="propertyIdentified" value={v} checked={identified === v} onChange={() => setIdentified(v!)} className="h-4 w-4 accent-blue" />{l}</label>
-          ))}
-        </div>
-      </fieldset>
+      {lap ? (
+        <>
+          <input type="hidden" name="propertyIdentified" value="yes" />
+          <p className="text-ink-soft">Tell us about the property you&apos;ll offer as security. It must be in your name or a co-applicant&apos;s.</p>
+        </>
+      ) : (
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-semibold">Have you chosen the {noun}?</legend>
+          <div className="flex gap-6">
+            {[["yes", "Yes"], ["no", "Not yet"]].map(([v, l]) => (
+              <label key={v} className="flex items-center gap-2"><input type="radio" name="propertyIdentified" value={v} checked={identified === v} onChange={() => setIdentified(v!)} className="h-4 w-4 accent-blue" />{l}</label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       {identified === "yes" ? (
         <>
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field label="Property type" htmlFor="propertyType" error={err("propertyType")}>
-              <Select id="propertyType" name="propertyType" defaultValue={d.propertyType ?? "apartment"} {...a11y("propertyType")}>
-                {[["apartment", "Apartment / flat"], ["independent_house", "Independent house"], ["villa", "Villa"], ["plot", "Plot"], ["commercial", "Commercial"], ["other", "Other"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </Select>
-            </Field>
-            <Field label="Stage" htmlFor="constructionStage">
-              <Select id="constructionStage" name="constructionStage" defaultValue={d.constructionStage ?? "ready"}>
-                {[["ready", "Ready to move"], ["under_construction", "Under construction"], ["plot_only", "Plot only"], ["existing_home", "Home I already own"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </Select>
-            </Field>
-            <Field label="Buying from" htmlFor="sellerType">
-              <Select id="sellerType" name="sellerType" defaultValue={d.sellerType ?? "builder"}>
-                {[["builder", "Builder / developer"], ["resale", "Resale (individual owner)"], ["development_authority", "Development authority"], ["self_construction", "Self-construction"], ["not_applicable", "Not applicable"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </Select>
-            </Field>
-            <Field label="City" htmlFor="pcity" error={err("city")}>
+            {plot || land ? (
+              <>
+                <input type="hidden" name="propertyType" value={land ? "agricultural_land" : "plot"} />
+                <input type="hidden" name="constructionStage" value="plot_only" />
+              </>
+            ) : (
+              <>
+                <Field label="Property type" htmlFor="propertyType" error={err("propertyType")}>
+                  <Select id="propertyType" name="propertyType" defaultValue={d.propertyType || "apartment"} {...a11y("propertyType")}>
+                    {PROPERTY_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </Select>
+                </Field>
+                <Field label="Stage" htmlFor="constructionStage">
+                  <Select id="constructionStage" name="constructionStage" defaultValue={d.constructionStage || (lap ? "existing_home" : "ready")}>
+                    {[["ready", "Ready to move"], ["under_construction", "Under construction"], ["plot_only", "Plot only"], ["existing_home", "Already owned"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </Select>
+                </Field>
+              </>
+            )}
+            {lap ? (
+              <input type="hidden" name="sellerType" value="not_applicable" />
+            ) : (
+              <Field label="Buying from" htmlFor="sellerType">
+                <Select id="sellerType" name="sellerType" defaultValue={d.sellerType || (plot || land ? "resale" : "builder")}>
+                  {[["builder", "Builder / developer"], ["resale", "Individual owner"], ["development_authority", "Development authority"], ...(plot || land ? [] : [["self_construction", "Self-construction"]])].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </Select>
+              </Field>
+            )}
+            <Field label={land ? "Village or town" : "City"} htmlFor="pcity" error={err("city")}>
               <Input id="pcity" name="city" defaultValue={d.city} {...a11y("city")} />
             </Field>
             <Field label="State" htmlFor="pstate" error={err("state")}>
               <Select id="pstate" name="state" defaultValue={d.state ?? ""}>
                 <option value="">Choose a state</option>
-                {INDIAN_STATES.map((s) => <option key={s}>{s}</option>)}
+                {INDIAN_STATES.map((st) => <option key={st}>{st}</option>)}
               </Select>
             </Field>
             <Field label="PIN code (optional)" htmlFor="ppincode" error={err("pincode")}>
               <Input id="ppincode" name="pincode" inputMode="numeric" maxLength={6} defaultValue={d.pincode} {...a11y("pincode")} />
             </Field>
+            {land && (
+              <Field label="Land area (acres)" htmlFor="landAreaAcres" error={err("landAreaAcres")} hint="1 hectare = 2.47 acres. Convert from guntas, cents or bighas if your records use them.">
+                <Input id="landAreaAcres" name="landAreaAcres" inputMode="decimal" defaultValue={d.landAreaAcres} {...a11y("landAreaAcres")} />
+              </Field>
+            )}
           </div>
-          <Field label="Property value or agreement price" htmlFor="estimatedValue" error={err("estimatedValue")}>
+          <Field label={lap ? "Current market value" : land ? "Agreed price of the land" : plot ? "Agreed price of the plot" : "Property value or agreement price"} htmlFor="estimatedValue" error={err("estimatedValue")}>
             <MoneyInput id="estimatedValue" name="estimatedValue" defaultValue={d.estimatedValue} {...a11y("estimatedValue")} />
           </Field>
         </>
       ) : (
-        <Notice tone="info">That&apos;s fine — you can still apply. Lenders often give an in-principle view first; property documents are checked once you&apos;ve chosen one.</Notice>
+        <Notice tone="info">That&apos;s fine — you can still apply. Lenders often give an in-principle view first; {noun} documents are checked once you&apos;ve chosen one.</Notice>
       )}
-      <Field label="Down payment you plan to make" htmlFor="downPayment" error={err("downPayment")} hint="Your own contribution, excluding stamp duty and registration">
-        <MoneyInput id="downPayment" name="downPayment" defaultValue={d.downPayment || "0"} {...a11y("downPayment")} />
+      {land && (
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-semibold">Are you, or is a co-applicant, an agriculturist under your state&apos;s land laws?</legend>
+          <div className="flex gap-6">
+            {[["yes", "Yes"], ["no", "No"], ["", "Not sure"]].map(([v, l]) => (
+              <label key={l} className="flex items-center gap-2"><input type="radio" name="applicantIsAgriculturist" value={v} defaultChecked={(d.applicantIsAgriculturist ?? "") === v} className="h-4 w-4 accent-blue" />{l}</label>
+            ))}
+          </div>
+          <p className="text-sm text-muted">Several states only let agriculturists buy farm land. Check with a local lawyer or the revenue office before paying an advance.</p>
+        </fieldset>
+      )}
+      {lap ? (
+        <input type="hidden" name="downPayment" value="0" />
+      ) : (
+        <Field label="Your own contribution" htmlFor="downPayment" error={err("downPayment")} hint="What you'll pay from savings, excluding stamp duty and registration">
+          <MoneyInput id="downPayment" name="downPayment" defaultValue={d.downPayment || "0"} {...a11y("downPayment")} />
+        </Field>
+      )}
+      <Footer appId={appId} step="property" pending={pending} message={state.message} />
+    </form>
+  );
+}
+
+/* ---------------------------------------------------------------- Step 6 (personal) */
+export function LoanUseForm({ appId, action, value }: { appId: string; action: Action; value: string }) {
+  const { state, formAction, pending, err } = useStep(action);
+  return (
+    <form action={formAction} className="space-y-5" noValidate>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-semibold">What will you use the money for?</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {LOAN_USES.map(([v, l]) => (
+            <label key={v} className="flex items-center gap-2 rounded-md border border-line px-3 py-2 text-sm has-[:checked]:border-blue has-[:checked]:bg-sky">
+              <input type="radio" name="loanUse" value={v} defaultChecked={value === v} className="h-4 w-4 accent-blue" />{l}
+            </label>
+          ))}
+        </div>
+        {err("loanUse") && <p className="text-sm text-red" role="alert">{err("loanUse")}</p>}
+      </fieldset>
+      <Notice tone="info">Personal loans are unsecured, so lenders rely on your income and credit history. If you&apos;re consolidating card debt, compare the new EMI with what you pay today.</Notice>
+      <Footer appId={appId} step="property" pending={pending} message={state.message} />
+    </form>
+  );
+}
+
+/* ---------------------------------------------------------------- Step 6 (MSME) */
+export function BusinessForm({ appId, action, d }: { appId: string; action: Action; d: Record<string, string> }) {
+  const { state, formAction, pending, err, a11y } = useStep(action);
+  const yn = (name: string, legend: string, hint?: string) => (
+    <fieldset className="space-y-1.5">
+      <legend className="text-sm font-semibold">{legend}</legend>
+      <div className="flex gap-6">
+        {[["yes", "Yes"], ["no", "No"]].map(([v, l]) => (
+          <label key={v} className="flex items-center gap-2"><input type="radio" name={name} value={v} defaultChecked={(d[name] ?? "no") === v} className="h-4 w-4 accent-blue" />{l}</label>
+        ))}
+      </div>
+      {hint && <p className="text-sm text-muted">{hint}</p>}
+    </fieldset>
+  );
+  return (
+    <form action={formAction} className="space-y-5" noValidate>
+      <Field label="Business name" htmlFor="businessName" error={err("businessName")}>
+        <Input id="businessName" name="businessName" defaultValue={d.businessName} autoComplete="organization" {...a11y("businessName")} />
       </Field>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label="Type of business" htmlFor="constitution">
+          <Select id="constitution" name="constitution" defaultValue={d.constitution || "proprietorship"}>
+            {[["proprietorship", "Sole proprietorship"], ["partnership", "Partnership firm"], ["llp", "LLP"], ["private_limited", "Private limited company"], ["other", "Other"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </Select>
+        </Field>
+        <Field label="Industry" htmlFor="industry">
+          <Select id="industry" name="industry" defaultValue={d.industry || "trading"}>
+            {[["manufacturing", "Manufacturing"], ["trading", "Trading / retail / wholesale"], ["services", "Services"], ["agriculture_allied", "Dairy, poultry or other allied farming"], ["other", "Other"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </Select>
+        </Field>
+        <Field label="Years in business" htmlFor="yearsInBusiness" error={err("yearsInBusiness")}>
+          <Input id="yearsInBusiness" name="yearsInBusiness" inputMode="decimal" defaultValue={d.yearsInBusiness} {...a11y("yearsInBusiness")} />
+        </Field>
+        <Field label="Annual turnover (last financial year)" htmlFor="annualTurnover" error={err("annualTurnover")}>
+          <MoneyInput id="annualTurnover" name="annualTurnover" defaultValue={d.annualTurnover} {...a11y("annualTurnover")} />
+        </Field>
+        <Field label="Net profit (optional)" htmlFor="annualNetProfit" error={err("annualNetProfit")} hint="As shown in your ITR">
+          <MoneyInput id="annualNetProfit" name="annualNetProfit" defaultValue={d.annualNetProfit} />
+        </Field>
+      </div>
+      {yn("udyamRegistered", "Is the business Udyam registered?", "Registration is free on the government's Udyam portal and many MSME schemes need it.")}
+      {yn("gstRegistered", "Is the business GST registered?")}
+      {yn("collateralAvailable", "Can you offer property as security if a lender asks?", "Not required. Some lenders offer larger amounts or lower rates with security; government credit-guarantee cover can replace it for eligible loans.")}
       <Footer appId={appId} step="property" pending={pending} message={state.message} />
     </form>
   );

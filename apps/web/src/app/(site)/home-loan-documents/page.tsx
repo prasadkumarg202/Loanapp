@@ -1,11 +1,10 @@
 import { ChecklistBuilder } from "@/components/calc/ChecklistBuilder";
 import { Container, Notice, PageHeader } from "@/components/ui";
+import { seoMetadata } from "@/server/seo/metadata";
 
-export const metadata = {
-  title: "Home loan documents checklist",
-  description: "The documents you'll need for a home loan, tailored to your loan purpose, how you earn and whether you have a co-applicant.",
-  alternates: { canonical: "/home-loan-documents" },
-};
+export function generateMetadata() {
+  return seoMetadata("/home-loan-documents");
+}
 
 export default function Page() {
   return (

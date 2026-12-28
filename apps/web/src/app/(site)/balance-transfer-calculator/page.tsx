@@ -1,11 +1,10 @@
 import { BalanceTransferCalculator } from "@/components/calc/BalanceTransferCalculator";
 import { Container, PageHeader } from "@/components/ui";
+import { seoMetadata } from "@/server/seo/metadata";
 
-export const metadata = {
-  title: "Home loan balance transfer calculator",
-  description: "See whether moving your home loan to a lower rate saves money after processing fees, legal charges and other switching costs.",
-  alternates: { canonical: "/balance-transfer-calculator" },
-};
+export function generateMetadata() {
+  return seoMetadata("/balance-transfer-calculator");
+}
 
 export default function Page() {
   return (

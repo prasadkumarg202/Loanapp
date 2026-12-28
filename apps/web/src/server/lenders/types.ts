@@ -18,7 +18,16 @@ export interface LenderApplicationPayload {
   };
   income: { employmentType: string; monthlyNetIncome: number; otherMonthlyIncome: number }[];
   existingMonthlyEmis: number;
-  property: { identified: boolean; type: string | null; city: string | null; estimatedValue: number | null; downPayment: number };
+  property: { identified: boolean; type: string | null; city: string | null; estimatedValue: number | null; downPayment: number; landAreaAcres: number | null } | null;
+  /** Personal loans only. */
+  loanUse: string | null;
+  /** MSME loans only. */
+  business: {
+    name: string; constitution: string; industry: string; yearsInBusiness: number; annualTurnover: number;
+    annualNetProfit: number | null; udyamRegistered: boolean; gstRegistered: boolean; collateralAvailable: boolean;
+  } | null;
+  /** What the applicant told us. Not a bureau result. */
+  selfDeclaredCredit: { band: string | null; concerns: string[] };
   coApplicantCount: number;
   consentReference: string;
 }

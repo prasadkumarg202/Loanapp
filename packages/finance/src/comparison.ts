@@ -9,7 +9,11 @@ export type LoanPurpose =
   | "renovation"
   | "balance_transfer"
   | "top_up"
-  | "loan_against_property";
+  | "loan_against_property"
+  | "plot_purchase"
+  | "agricultural_land"
+  | "personal"
+  | "msme_business";
 
 export type DataStatus = "illustrative" | "unverified" | "verified";
 
@@ -35,6 +39,8 @@ export interface ComparableProduct {
   dataStatus: DataStatus;
   lastVerifiedOn: string | null;
   sourceUrl: string | null;
+  /** Lender has said it considers applicants with low or no credit scores. */
+  considersLowCreditScore?: boolean;
 }
 
 export interface ComparisonAssumptions {
@@ -45,6 +51,8 @@ export interface ComparisonAssumptions {
   /** Which end of each published range to price at. */
   ratePoint: "min" | "max";
   gstOnFeesPercent: number;
+  /** Only show products that consider low or thin credit histories. */
+  lowCreditScoreOnly?: boolean;
 }
 
 export interface ComparedOffer {
@@ -85,6 +93,7 @@ export function compareProducts(
     if (a.tenureMonths < product.minTenureMonths || a.tenureMonths > product.maxTenureMonths) {
       misfits.push("Tenure outside product range");
     }
+    if (a.lowCreditScoreOnly && !product.considersLowCreditScore) misfits.push("Not listed as considering low credit scores");
     const rateUsed = a.ratePoint === "min" ? product.rateMinPercent : product.rateMaxPercent;
     const emi = calculateEmi({ principal: a.loanAmount, annualRatePercent: rateUsed, tenureMonths: a.tenureMonths });
     const fees = feesFor(product, a.loanAmount, a.gstOnFeesPercent);

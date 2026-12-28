@@ -1,7 +1,8 @@
 import "server-only";
-import { many, withTx } from "@loanapp/db";
+import { many, withTx } from "@/server/db";
 import { audit } from "./audit";
 import { notify, retryFailedNotifications } from "./notifications/service";
+import { processIndexQueue } from "./seo/indexing";
 import { storage } from "./storage/storage";
 
 /** Draft reminders: opt-in only, at most one per draft per ISO week, only for drafts idle 3+ days. */
@@ -53,5 +54,7 @@ export async function runAllJobs() {
   const notifications = await retryFailedNotifications();
   const reminders = await sendDraftReminders();
   const purge = await purgeExpired();
-  return { notifications, reminders, purge };
+  // Search-engine notifications; a failure here must not stop the other jobs.
+  const indexing = await processIndexQueue().then((r) => r.state, (e: Error) => `error: ${e.message}`);
+  return { notifications, reminders, purge, indexing };
 }

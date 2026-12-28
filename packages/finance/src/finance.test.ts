@@ -315,3 +315,60 @@ describe("Formatting", () => {
     expect(formatINRCompact(12_000_000)).toBe("₹1.2 Cr");
   });
 });
+
+import { calculateLoanEligibility, LOAN_FAMILY, LOAN_TYPE_RULES } from "./loan-types";
+
+describe("Eligibility for other loan types", () => {
+  const base = {
+    ageYears: 35,
+    employmentType: "salaried" as const,
+    monthlyNetIncome: 80_000,
+    otherHouseholdIncome: 0,
+    existingMonthlyEmis: 5_000,
+    monthlyLivingExpenses: 30_000,
+    desiredTenureMonths: 60,
+    annualRatePercent: 13,
+    desiredAmount: 800_000,
+  };
+
+  it("personal loans are limited by income only", () => {
+    const r = calculateLoanEligibility(base, LOAN_TYPE_RULES.personal);
+    expect(r.maxLoanByCollateral).toBeNull();
+    expect(r.affordableEmi).toBe(35_000); // min(40,000−5,000, 80,000−30,000−5,000)
+    expect(r.indicativeLoanAmount).toBe(800_000);
+    expect(r.limitingFactor).toBe("none");
+  });
+
+  it("caps personal-loan tenure at the platform assumption", () => {
+    const r = calculateLoanEligibility({ ...base, desiredTenureMonths: 120 }, LOAN_TYPE_RULES.personal);
+    expect(r.effectiveTenureMonths).toBe(60);
+    expect(r.warnings.join(" ")).toMatch(/capped at 60/);
+  });
+
+  it("plot loans are limited by the lendable share of value", () => {
+    const r = calculateLoanEligibility({ ...base, desiredAmount: 3_000_000, assetValue: 3_000_000, desiredTenureMonths: 180, annualRatePercent: 9.5 }, LOAN_TYPE_RULES.plot_purchase);
+    expect(r.maxLoanByCollateral).toBe(2_100_000);
+    expect(r.indicativeLoanAmount).toBeLessThanOrEqual(2_100_000);
+    expect(["collateral", "income"]).toContain(r.limitingFactor);
+  });
+
+  it("accepts a user-set lendable share and validates it", () => {
+    const r = calculateLoanEligibility({ ...base, desiredAmount: 1_000_000, assetValue: 2_000_000, ltvPercent: 50, desiredTenureMonths: 120, annualRatePercent: 9.5 }, LOAN_TYPE_RULES.agricultural_land);
+    expect(r.maxLoanByCollateral).toBe(1_000_000);
+    expect(() => calculateLoanEligibility({ ...base, assetValue: 1, ltvPercent: 95 }, LOAN_TYPE_RULES.plot_purchase)).toThrow(FinanceInputError);
+    expect(() => calculateLoanEligibility({ ...base }, LOAN_TYPE_RULES.plot_purchase)).toThrow(/value of the property/);
+  });
+
+  it("returns nothing when EMIs exhaust income", () => {
+    const r = calculateLoanEligibility({ ...base, existingMonthlyEmis: 60_000 }, LOAN_TYPE_RULES.personal);
+    expect(r.eligible).toBe(false);
+    expect(r.indicativeLoanAmount).toBe(0);
+  });
+
+  it("maps every purpose to a family", () => {
+    expect(LOAN_FAMILY.personal).toBe("unsecured");
+    expect(LOAN_FAMILY.msme_business).toBe("business");
+    expect(LOAN_FAMILY.plot_purchase).toBe("property_backed");
+    expect(LOAN_FAMILY.purchase).toBe("home");
+  });
+});

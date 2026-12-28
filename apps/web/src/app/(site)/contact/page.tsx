@@ -4,8 +4,11 @@ import { Button, Container, PageHeader, Panel } from "@/components/ui";
 import { brand } from "@/lib/brand";
 import { listOwnApplications } from "@/server/applications/service";
 import { currentUser } from "@/server/auth/session";
+import { seoMetadata } from "@/server/seo/metadata";
 
-export const metadata = { title: "Contact and support", description: `How to reach ${brand.name} support, raise a request, or make a complaint.` };
+export function generateMetadata() {
+  return seoMetadata("/contact");
+}
 
 export default async function ContactPage() {
   const user = await currentUser();

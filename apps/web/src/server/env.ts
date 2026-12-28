@@ -3,7 +3,8 @@ import { z } from "zod";
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  DATABASE_URL: z.string().min(1),
+  /** Optional on Cloudflare, where the HYPERDRIVE binding supplies the connection. */
+  DATABASE_URL: z.string().min(1).optional(),
   /** Secret for HMAC: session-independent signing of file URLs, OTP hashing, IP hashing. */
   APP_SECRET: z.string().min(32, "APP_SECRET must be at least 32 characters"),
   STORAGE_DRIVER: z.enum(["local", "r2", "s3"]).default("local"),
@@ -20,6 +21,8 @@ const schema = z.object({
   EMAIL_FROM: z.string().optional(),
   /** Show the OTP on screen. Development only; refused in production. */
   OTP_DEV_ECHO: z.enum(["true", "false"]).default("false"),
+  /** Bearer secret for POST /api/jobs/run (the Cloudflare cron calls it). Unset = endpoint disabled. */
+  JOBS_SECRET: z.string().min(32, "JOBS_SECRET must be at least 32 characters").optional(),
   SANDBOX_LENDER_WEBHOOK_SECRET: z.string().min(16).default("sandbox-webhook-secret-dev-only"),
 });
 

@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { many, one, pgCode, PgCodes, withTx } from "@loanapp/db";
+import { many, one, pgCode, PgCodes, withTx } from "@/server/db";
 import type { ApplicationStatus } from "@/lib/domain";
 import { audit } from "../audit";
 import { AppError, transition, type Actor } from "../applications/service";
@@ -83,13 +83,31 @@ export async function submitToLender(actor: Actor, applicationId: string): Promi
     },
     income: primary.map((i) => ({ employmentType: i.employment_type, monthlyNetIncome: i.monthly_net_income, otherMonthlyIncome: i.other_monthly_income })),
     existingMonthlyEmis: full.liabilities.reduce((s, l) => s + l.monthly_emi, 0),
-    property: {
-      identified: full.property?.property_identified ?? false,
-      type: full.property?.property_type ?? null,
-      city: full.property?.city ?? null,
-      estimatedValue: full.property?.estimated_value ?? null,
-      downPayment: full.property?.down_payment ?? 0,
-    },
+    property: full.property
+      ? {
+          identified: full.property.property_identified,
+          type: full.property.property_type,
+          city: full.property.city,
+          estimatedValue: full.property.estimated_value,
+          downPayment: full.property.down_payment,
+          landAreaAcres: full.property.land_area_acres,
+        }
+      : null,
+    loanUse: full.app.loan_use,
+    business: full.business
+      ? {
+          name: full.business.business_name,
+          constitution: full.business.constitution,
+          industry: full.business.industry,
+          yearsInBusiness: full.business.years_in_business,
+          annualTurnover: full.business.annual_turnover,
+          annualNetProfit: full.business.annual_net_profit,
+          udyamRegistered: full.business.udyam_registered,
+          gstRegistered: full.business.gst_registered,
+          collateralAvailable: full.business.collateral_available,
+        }
+      : null,
+    selfDeclaredCredit: { band: full.app.credit_score_band, concerns: full.app.credit_concerns ?? [] },
     coApplicantCount: full.coApplicants.length,
     consentReference: ctx.consentId,
   };

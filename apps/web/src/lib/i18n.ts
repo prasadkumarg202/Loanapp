@@ -11,6 +11,7 @@ export const LOCALE_NAMES: Record<Locale, string> = { en: "English", hi: "हि
 const en = {
   nav: {
     homeLoans: "Home loans",
+    loans: "Loans",
     compare: "Compare",
     calculators: "Calculators",
     guides: "Guides",
@@ -27,6 +28,10 @@ const en = {
     compareOffers: "Compare loan offers",
     sheetTitle: "Your repayment, worked out",
     productsTitle: "What are you borrowing for?",
+    alsoOffer: "Also plot, farm land, personal and MSME business loans.",
+    lowScoreTitle: "Low credit score or no credit history?",
+    lowScoreBody: "You can still apply. Tell us where you stand and we'll point you to lenders that consider it, plus ways to fix mistakes in your report.",
+    lowScoreCta: "Options with a low score",
     stepsTitle: "How it works",
     steps: [
       ["Check your indicative eligibility", "Two minutes, no documents, no credit check."],
@@ -70,6 +75,7 @@ type Dict = typeof en;
 const hi: Dict = {
   nav: {
     homeLoans: "होम लोन",
+    loans: "लोन",
     compare: "तुलना करें",
     calculators: "कैलकुलेटर",
     guides: "गाइड",
@@ -86,6 +92,10 @@ const hi: Dict = {
     compareOffers: "लोन ऑफ़र की तुलना करें",
     sheetTitle: "आपकी किस्त का हिसाब",
     productsTitle: "आप किस लिए लोन ले रहे हैं?",
+    alsoOffer: "प्लॉट, खेती की ज़मीन, पर्सनल और MSME बिज़नेस लोन भी।",
+    lowScoreTitle: "क्रेडिट स्कोर कम है या कोई क्रेडिट हिस्ट्री नहीं?",
+    lowScoreBody: "आप फिर भी आवेदन कर सकते हैं। अपनी स्थिति बताइए, हम ऐसे लेंडर्स दिखाएँगे जो इस पर विचार करते हैं, और रिपोर्ट की गलतियाँ ठीक कराने के तरीके भी।",
+    lowScoreCta: "कम स्कोर पर विकल्प",
     stepsTitle: "यह कैसे काम करता है",
     steps: [
       ["अपनी अनुमानित पात्रता जाँचें", "दो मिनट, कोई दस्तावेज़ नहीं, कोई क्रेडिट जाँच नहीं।"],
@@ -127,6 +137,7 @@ const hi: Dict = {
 const te: Dict = {
   nav: {
     homeLoans: "హోమ్ లోన్లు",
+    loans: "లోన్లు",
     compare: "పోల్చండి",
     calculators: "కాలిక్యులేటర్లు",
     guides: "గైడ్‌లు",
@@ -143,6 +154,10 @@ const te: Dict = {
     compareOffers: "లోన్ ఆఫర్లను పోల్చండి",
     sheetTitle: "మీ వాయిదా లెక్క",
     productsTitle: "మీరు దేనికోసం రుణం తీసుకుంటున్నారు?",
+    alsoOffer: "ప్లాట్, వ్యవసాయ భూమి, పర్సనల్ మరియు MSME బిజినెస్ లోన్లు కూడా.",
+    lowScoreTitle: "క్రెడిట్ స్కోర్ తక్కువగా ఉందా లేదా క్రెడిట్ చరిత్ర లేదా?",
+    lowScoreBody: "మీరు ఇప్పటికీ దరఖాస్తు చేయవచ్చు. మీ పరిస్థితి చెప్పండి — దాన్ని పరిగణించే లెండర్లను, మీ రిపోర్ట్‌లోని తప్పులను సరిచేసే మార్గాలను మేము చూపిస్తాము.",
+    lowScoreCta: "తక్కువ స్కోర్‌తో ఎంపికలు",
     stepsTitle: "ఇది ఎలా పనిచేస్తుంది",
     steps: [
       ["మీ సూచనాత్మక అర్హతను తనిఖీ చేయండి", "రెండు నిమిషాలు, పత్రాలు లేవు, క్రెడిట్ తనిఖీ లేదు."],

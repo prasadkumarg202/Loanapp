@@ -1,5 +1,5 @@
 import "server-only";
-import { one, withTx } from "@loanapp/db";
+import { one, withTx } from "@/server/db";
 import { hmac, randomToken, safeEqual, sha256, sixDigitCode } from "../crypto";
 import { isDevEcho } from "../env";
 import { notify } from "../notifications/service";

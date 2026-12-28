@@ -2,15 +2,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ContentView } from "@/components/site/ContentView";
 import { GUIDES } from "@/content/guides";
+import { seoMetadata } from "@/server/seo/metadata";
 
-export const dynamicParams = false;
-export function generateStaticParams() {
-  return GUIDES.map((g) => ({ slug: g.slug }));
-}
+// Rendered per request so SEO changes made in the admin apply immediately.
+export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const g = GUIDES.find((x) => x.slug === slug);
-  return g ? { title: g.title, description: g.summary, alternates: { canonical: `/guides/${g.slug}` } } : {};
+  return g ? seoMetadata(`/guides/${g.slug}`) : {};
 }
 export default async function GuidePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

@@ -3,7 +3,7 @@
   "globalEnv": ["NODE_ENV"],
   "tasks": {
     "build": { "dependsOn": ["^build"], "outputs": [".next/**", "!.next/cache/**", "dist/**"] },
-    "check-types": { "dependsOn": ["^check-types"] },
+    "check-types": { "dependsOn": ["^check-types", "build"] },
     "lint": {},
     "test": { "dependsOn": ["^build"], "cache": false },
     "dev": { "cache": false, "persistent": true }

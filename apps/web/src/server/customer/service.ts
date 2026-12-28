@@ -1,5 +1,5 @@
 import "server-only";
-import { many, one, withTx } from "@loanapp/db";
+import { many, one, withTx } from "@/server/db";
 import { audit } from "../audit";
 import { AppError, type Actor } from "../applications/service";
 
@@ -23,7 +23,7 @@ export async function savePreferences(user: Actor, p: { sms: boolean; email: boo
 
 export async function saveProfile(user: Actor, p: { fullName: string; email: string; language: "en" | "hi" | "te" }) {
   await withTx({ userId: user.id }, async (tx) => {
-    await tx.query("update profiles set full_name = nullif($2,''), email = nullif($3,'')::citext, preferred_language = $4 where id = $1", [user.id, p.fullName, p.email, p.language]);
+    await tx.query("update profiles set full_name = nullif($2,''), email = nullif($3,'')::text, preferred_language = $4 where id = $1", [user.id, p.fullName, p.email, p.language]);
     await audit(tx, { actorUserId: user.id, action: "profile.update", entityType: "profile", entityId: user.id });
   });
 }
@@ -135,12 +135,14 @@ export async function publishedProducts() {
       processing_fee_percent: number; processing_fee_min: number; processing_fee_max: number | null; other_flat_fees: number;
       prepayment_note: string; data_status: "illustrative" | "unverified" | "verified"; rate_min: number; rate_max: number;
       verified_on: string | null; source_url: string | null; required_documents: string[]; authorization_status: string;
+      considers_low_credit_score: boolean;
     }>(
       tx,
       `select p.id, lp.name as partner, lp.lender_type, p.name, p.purposes, p.applicant_types, p.min_amount, p.max_amount,
               p.min_tenure_months, p.max_tenure_months, p.rate_type, p.processing_fee_percent, p.processing_fee_min,
               p.processing_fee_max, p.other_flat_fees, p.prepayment_note, p.data_status, r.rate_min_percent as rate_min,
-              r.rate_max_percent as rate_max, r.verified_on, r.source_url, p.required_documents, lp.authorization_status
+              r.rate_max_percent as rate_max, r.verified_on, r.source_url, p.required_documents, lp.authorization_status,
+              p.considers_low_credit_score
        from lender_products p
        join lender_partners lp on lp.id = p.partner_id and lp.display_allowed
        join lateral (select * from rate_history rh where rh.product_id = p.id and rh.effective_from <= current_date

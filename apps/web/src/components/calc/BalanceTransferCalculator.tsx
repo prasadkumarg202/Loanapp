@@ -45,7 +45,7 @@ export function BalanceTransferCalculator() {
             <Panel className="p-5">
               {r.worthConsidering ? <Badge tone="success">Saves money at these numbers</Badge> : <Badge tone="warn">Doesn&apos;t pay off at these numbers</Badge>}
               <dl className="mt-4 grid gap-5 sm:grid-cols-3">
-                <div><dt className="text-sm text-muted">Net saving after costs</dt><dd className={`num font-display text-4xl font-bold ${r.netSaving > 0 ? "text-teal" : "text-red"}`}>{formatINR(r.netSaving)}</dd></div>
+                <div><dt className="text-sm text-muted">Net saving after costs</dt><dd className={`num font-display text-4xl font-bold ${r.netSaving > 0 ? "text-teal-text" : "text-red"}`}>{formatINR(r.netSaving)}</dd></div>
                 <div><dt className="text-sm text-muted">Costs recovered in</dt><dd className="num text-lg font-semibold">{r.breakEvenMonth === null ? "Never within tenure" : `${r.breakEvenMonth} months`}</dd></div>
                 <div><dt className="text-sm text-muted">EMI change</dt><dd className="num text-lg font-semibold">{r.monthlyEmiChange <= 0 ? "−" : "+"}{formatINR(Math.abs(r.monthlyEmiChange))} / month</dd></div>
               </dl>

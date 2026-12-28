@@ -8,9 +8,9 @@
  * chromium); set CHROME_PATH to use another Chromium binary instead.
  * Screenshots go to e2e/output/.
  */
+import { fileURLToPath } from "node:url";
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
 const require = createRequire(import.meta.url);
@@ -58,6 +58,7 @@ const browserTimeout = Number(process.env.E2E_TIMEOUT_MS ?? 45_000);
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: process.env.CHROME_ARGS?.split(" ") ?? [], headless: true });
 const phone = `8${String(Date.now()).slice(-9)}`;
 let reference = "";
+let personalRef = "";
 
 try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "en-IN", timezoneId: "Asia/Kolkata" });
@@ -147,13 +148,16 @@ try {
     await page.getByLabel("Loan amount you need").fill("5000000");
     await page.getByRole("button", { name: "25 years" }).click();
     await page.getByRole("button", { name: "Save and continue" }).click();
+    await page.getByText("Choose the option closest to your score").waitFor();
+    await page.getByLabel("750 or above").check();
+    await page.getByRole("button", { name: "Save and continue" }).click();
     await page.waitForURL(/\/property$/);
   });
 
   await step("property", async () => {
     await page.getByLabel("City", { exact: true }).fill("Hyderabad");
     await page.getByLabel("Property value or agreement price").fill("72,00,000");
-    await page.getByLabel("Down payment you plan to make").fill("20,00,000");
+    await page.getByLabel("Your own contribution").fill("20,00,000");
     await page.getByRole("button", { name: "Save and continue" }).click();
     await page.waitForURL(/\/co-applicant$/);
   });
@@ -226,6 +230,78 @@ try {
 
   if (consoleErrors.length) console.log(`  note: browser console errors: ${consoleErrors.slice(0, 3).join(" | ")}`);
 
+  console.log("New loan types");
+  await step("loans hub and new landing pages render without accessibility problems", async () => {
+    for (const path of ["/loans", "/personal-loans", "/msme-business-loans", "/plot-loans", "/agricultural-land-loans", "/low-credit-score-loans"]) {
+      await page.goto(`${BASE}${path}`);
+      await page.locator("h1").first().waitFor();
+      await axe(page, path);
+    }
+    await page.screenshot({ path: `${OUT}low-credit-score.png`, fullPage: true });
+  });
+
+  await step("eligibility for a personal loan", async () => {
+    await page.goto(`${BASE}/home-loan-eligibility-calculator?type=personal`);
+    await page.getByText("Indicative loan amount").first().waitFor();
+    await page.getByText("Unsecured: the limit comes from your income").waitFor();
+    await axe(page, "eligibility-personal");
+  });
+
+  await step("comparison filters to lenders that consider low scores", async () => {
+    await page.goto(`${BASE}/compare-home-loans?purpose=personal&amount=200000&years=3`);
+    const all = await page.locator("tbody tr").count();
+    await page.getByLabel("Only lenders that consider low or no credit scores").check();
+    await page.getByText("Considers low scores").first().waitFor();
+    const low = await page.locator("tbody tr").count();
+    if (!(low >= 1 && low < all)) throw new Error(`Expected the filter to narrow results (all=${all}, low=${low})`);
+  });
+
+  await step("personal loan application with a low score, start to submit", async () => {
+    await page.goto(`${BASE}/apply?purpose=personal`);
+    await page.getByRole("button", { name: "Start application" }).click();
+    await page.waitForURL(/\/basic$/);
+    // Basic details and income carry over from the profile only partly; fill what's needed.
+    await page.getByLabel("Full name").fill("Asha Reddy");
+    await page.getByRole("button", { name: /^Born \d{4}$/ }).nth(1).click();
+    await page.getByLabel("City", { exact: true }).fill("Hyderabad");
+    await page.getByLabel("State", { exact: true }).selectOption("Telangana");
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    await page.waitForURL(/\/income$/);
+    await page.getByLabel("Employer", { exact: true }).fill("Example Technologies Pvt Ltd");
+    await page.getByLabel("Monthly take-home salary").fill("60000");
+    await page.getByLabel("Years with current employer").fill("2");
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    await page.waitForURL(/\/liabilities$/);
+    await page.getByRole("button", { name: "I have no existing loans" }).click();
+    await page.waitForURL(/\/loan$/);
+    await page.getByLabel("Loan amount you need").fill("2,00,000");
+    await page.getByRole("button", { name: "24 months" }).click();
+    await page.getByLabel("Below 650").check();
+    await page.getByLabel("Late or missed EMI or card payments").check();
+    await page.getByText("You can still apply").waitFor();
+    await axe(page, "wizard-loan-low-score");
+    await page.screenshot({ path: `${OUT}wizard-low-score.png`, fullPage: true });
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    await page.waitForURL(/\/property$/);
+    await page.getByRole("heading", { name: "What the loan is for" }).waitFor();
+    await page.getByLabel("Medical expenses").check();
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    await page.waitForURL(/\/co-applicant$/);
+    await page.getByLabel("No, just me").check();
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    await page.waitForURL(/\/documents$/);
+    if (await page.getByText("Property title documents").count()) throw new Error("Personal loan asked for property documents");
+    await page.getByRole("button", { name: "Continue to review" }).click();
+    await page.waitForURL(/\/review$/);
+    await page.getByText("Below 650").waitFor();
+    for (const box of await page.locator('input[name="consents"]').all()) await box.check();
+    await page.getByRole("button", { name: "Record consent and continue" }).click();
+    await page.waitForURL(/\/submit$/);
+    await page.getByRole("button", { name: "Submit application" }).click();
+    await page.waitForURL(/\/done$/);
+    personalRef = (await page.locator("p.num").first().textContent())?.trim() ?? "";
+  });
+
   await step("customer cannot open the operations portal", async () => {
     await page.goto(`${BASE}/admin`);
     await page.waitForURL(/\/admin\/forbidden/);
@@ -249,6 +325,16 @@ try {
     await sp.locator("li", { hasText: "Identity proof" }).getByText("accepted", { exact: true }).waitFor();
     await sp.locator("li", { hasText: "document.accepted" }).first().waitFor();
     await sp.screenshot({ path: `${OUT}admin-application.png`, fullPage: true });
+  });
+
+  await step("staff can filter for low-score applications and see the self-declared profile", async () => {
+    await sp.goto(`${BASE}/admin/applications?purpose=personal&lowScore=1&q=${personalRef}`);
+    await sp.getByRole("link", { name: personalRef, exact: true }).click();
+    await sp.getByText("Route to lenders that consider low scores").waitFor();
+    await sp.getByText("Medical expenses").waitFor();
+    await sp.goBack();
+    await sp.goto(`${BASE}/admin/applications?q=${reference}`);
+    await sp.getByRole("link", { name: reference, exact: true }).click();
   });
 
   await step("staff moves the stage and sees it in history", async () => {

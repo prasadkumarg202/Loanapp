@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { one, withTx } from "@loanapp/db";
+import { one, withTx } from "@/server/db";
 import { DOC_TYPES, UPLOAD_LIMITS } from "@/lib/documents";
 import { audit } from "../audit";
 import { sha256, signToken, verifyToken } from "../crypto";

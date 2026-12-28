@@ -12,6 +12,7 @@ import {
   requestInformation,
   revokeRole,
   reviewDocument,
+  setProductLowScore,
   setProductPublished,
   staffReplyTicket,
   staffTransition,
@@ -120,6 +121,10 @@ export async function rateAction(productId: string, _: AdminState, f: FormData) 
 
 export async function publishAction(productId: string, publish: boolean) {
   await run("/admin/lenders", (a) => setProductPublished(a, productId, publish));
+}
+
+export async function lowScoreAction(productId: string, value: boolean) {
+  await run("/admin/lenders", (a) => setProductLowScore(a, productId, value));
 }
 
 export async function partnerAction(partnerId: string, _: AdminState, f: FormData) {

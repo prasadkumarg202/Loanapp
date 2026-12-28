@@ -1,5 +1,5 @@
 import type { ApplicationStatus } from "@/lib/domain";
-import type { StatusSource } from "@loanapp/db";
+import type { StatusSource } from "@/server/db";
 
 /**
  * Allowed transitions by who triggers them. Lender-only statuses are also

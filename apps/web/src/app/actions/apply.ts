@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import type { z } from "zod";
 import {
   basicDetailsSchema,
+  businessSchema,
+  loanUseSchema,
   coApplicantsSchema,
   fieldErrors,
   incomeSchema,
@@ -25,7 +27,9 @@ import {
   saveCoApplicants,
   saveIncome,
   saveLiabilities,
+  saveBusiness,
   saveLoanRequirement,
+  saveLoanUse,
   saveProperty,
   startApplication,
   submitApplication,
@@ -99,7 +103,20 @@ export async function liabilitiesAction(appId: string, _: StepState, form: FormD
 }
 export async function loanAction(appId: string, _: StepState, form: FormData) {
   const raw = obj(form);
-  return runStep(appId, "loan", loanRequirementSchema, { ...raw, tenureMonths: Number(raw.tenureYears ?? 0) * 12 }, (u, d) => saveLoanRequirement(u, appId, d));
+  const tenureMonths = raw.tenureUnit === "months" ? Number(raw.tenure ?? 0) : Number(raw.tenure ?? 0) * 12;
+  return runStep(
+    appId,
+    "loan",
+    loanRequirementSchema,
+    { ...raw, tenureMonths, creditConcerns: form.getAll("creditConcerns").filter((v) => typeof v === "string") },
+    (u, d) => saveLoanRequirement(u, appId, d),
+  );
+}
+export async function loanUseAction(appId: string, _: StepState, form: FormData) {
+  return runStep(appId, "property", loanUseSchema, obj(form), (u, d) => saveLoanUse(u, appId, d));
+}
+export async function businessAction(appId: string, _: StepState, form: FormData) {
+  return runStep(appId, "property", businessSchema, obj(form), (u, d) => saveBusiness(u, appId, d));
 }
 export async function propertyAction(appId: string, _: StepState, form: FormData) {
   return runStep(appId, "property", propertySchema, obj(form), (u, d) => saveProperty(u, appId, d));

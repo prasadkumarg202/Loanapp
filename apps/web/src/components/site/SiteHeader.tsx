@@ -11,7 +11,7 @@ export async function SiteHeader() {
   const { locale, t } = await getDict();
   const user = await currentUser();
   const links = [
-    { href: "/home-loans", label: t.nav.homeLoans },
+    { href: "/loans", label: t.nav.loans },
     { href: "/compare-home-loans", label: t.nav.compare },
     { href: "/calculators", label: t.nav.calculators },
     { href: "/guides", label: t.nav.guides },

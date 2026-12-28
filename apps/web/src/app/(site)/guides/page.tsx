@@ -2,8 +2,11 @@ import Link from "next/link";
 import { Container, PageHeader } from "@/components/ui";
 import { GUIDES } from "@/content/guides";
 import { PAGES } from "@/content/pages";
+import { seoMetadata } from "@/server/seo/metadata";
 
-export const metadata = { title: "Home loan guides", description: "Plain-language guides to home loan terms, rates, credit scores, fees, prepayment and buying your first home." };
+export function generateMetadata() {
+  return seoMetadata("/guides");
+}
 
 export default function GuidesIndex() {
   const extra = ["first-time-homebuyer-guide", "salaried-applicants", "self-employed-applicants", "nri-applicants"].map((s) => PAGES[s]!);

@@ -1,0 +1,23 @@
+{
+  // PREVIEW deployment: no database, no R2, no cron yet.
+  // Home, calculators, guides and loan pages work; compare, sign-in, apply and admin
+  // need the database (see docs/DEPLOY-CLOUDFLARE.md). Hidden from search engines.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "loanapp",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "loanapp" }],
+  "observability": { "enabled": true },
+  "vars": {
+    "SITE_NOINDEX": "true",
+    "DB_MODE": "single-role",
+    "DB_SCHEMA": "project_loanapp",
+    "DB_CONNECTION_MODE": "per-transaction",
+    "STORAGE_DRIVER": "r2",
+    "NOTIFICATIONS_MODE": "mock",
+    "SMS_PROVIDER": "none",
+    "EMAIL_PROVIDER": "none"
+  }
+}

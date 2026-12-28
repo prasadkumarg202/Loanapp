@@ -18,6 +18,8 @@
   --color-blue-dark: #1a3f9e;
   --color-sky: #eef3fc;
   --color-teal: #0e8f7e;
+  /* Darker teal for text: meets 4.5:1 on white and on the teal tint. */
+  --color-teal-text: #0a6b5f;
   --color-teal-tint: #e6f5f2;
   --color-amber: #a35f00;
   --color-amber-tint: #fdf3e2;

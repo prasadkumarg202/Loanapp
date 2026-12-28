@@ -3,7 +3,7 @@ import { formatINRCompact } from "@loanapp/finance";
 import { DateRange } from "@/components/admin/DateRange";
 import { StatusBadge } from "@/components/account/StatusBadge";
 import { Button, EmptyState, Input, Panel, Select } from "@/components/ui";
-import { APPLICATION_STATUSES, purposeLabel, STATUS_META } from "@/lib/domain";
+import { APPLICATION_STATUSES, LOAN_PURPOSES, purposeLabel, STATUS_META } from "@/lib/domain";
 import { listCatalogue, searchApplications } from "@/server/admin/service";
 import { can } from "@/server/auth/permissions";
 import { requireStaff } from "@/server/auth/session";
@@ -14,7 +14,7 @@ const dt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", ti
 export default async function Queue({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const actor = await requireStaff(["super_admin", "operations_manager", "loan_officer", "document_reviewer", "support_agent", "auditor"]);
   const sp = await searchParams;
-  const filters = { q: sp.q, status: sp.status, from: sp.from, to: sp.to, partnerId: sp.partner, mine: sp.mine === "1" };
+  const filters = { q: sp.q, status: sp.status, from: sp.from, to: sp.to, partnerId: sp.partner, mine: sp.mine === "1", purpose: sp.purpose, lowScore: sp.lowScore === "1" };
   const rows = await searchApplications(actor, filters);
   const partners = can(actor.roles, "lenders.view") ? (await listCatalogue(actor)).partners : [];
   const exportQs = new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => !!e[1])).toString();
@@ -31,12 +31,16 @@ export default async function Queue({ searchParams }: { searchParams: Promise<Re
             <label className="text-sm"><span className="mb-1 block font-semibold">Stage</span>
               <Select name="status" defaultValue={sp.status ?? ""} className="h-9"><option value="">All stages</option>{APPLICATION_STATUSES.map((s) => <option key={s} value={s}>{STATUS_META[s].label}</option>)}</Select>
             </label>
+            <label className="text-sm"><span className="mb-1 block font-semibold">Loan type</span>
+              <Select name="purpose" defaultValue={sp.purpose ?? ""} className="h-9"><option value="">All loan types</option>{LOAN_PURPOSES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select>
+            </label>
             {partners.length > 0 && (
               <label className="text-sm"><span className="mb-1 block font-semibold">Partner</span>
                 <Select name="partner" defaultValue={sp.partner ?? ""} className="h-9"><option value="">All partners</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>
               </label>
             )}
             <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="mine" value="1" defaultChecked={sp.mine === "1"} className="h-4 w-4 accent-blue" />Assigned to me</label>
+            <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="lowScore" value="1" defaultChecked={sp.lowScore === "1"} className="h-4 w-4 accent-blue" />Low or no credit score</label>
             <div className="sm:col-span-2 xl:col-span-4"><DateRange from={sp.from} to={sp.to} /></div>
           </div>
           <div className="flex items-end gap-2"><Button type="submit" size="sm">Apply filters</Button><Button asChild variant="ghost" size="sm"><Link href="/admin/applications">Clear</Link></Button></div>

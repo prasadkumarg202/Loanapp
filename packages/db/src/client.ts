@@ -21,38 +21,36 @@ pg.types.setTypeParser(20, (v) => (v === null ? null : Number(v)));
 // Keep DATE columns as 'YYYY-MM-DD' strings to avoid timezone drift.
 pg.types.setTypeParser(1082, (v) => v);
 
-const globalForPool = globalThis as unknown as { __loanappPool?: pg.Pool };
+const globalForPool = globalThis as unknown as {
+  __loanappPool?: pg.Pool;
+  __loanappConnectionString?: () => string | undefined;
+};
 
 /**
- * Cloudflare Workers can't share a socket between requests, so there each
- * transaction gets its own single-use pool. The connection string comes from
- * the HYPERDRIVE binding when one is configured, else from DATABASE_URL.
- * The bindings are read from the context @opennextjs/cloudflare publishes on
- * globalThis, so this package doesn't depend on the adapter.
+ * Lets the host supply the connection string at request time (on Cloudflare,
+ * from the Hyperdrive binding). Falls back to DATABASE_URL.
  */
-const isWorkers = typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
-const ephemeralPools = new WeakSet<pg.Pool>();
-
-function workersConnectionString(): string | undefined {
-  const cf = (globalThis as Record<symbol, { env?: { HYPERDRIVE?: { connectionString?: string } } } | undefined>)[
-    Symbol.for("__cloudflare-context__")
-  ];
-  return cf?.env?.HYPERDRIVE?.connectionString ?? process.env.DATABASE_URL;
+export function setConnectionStringResolver(fn: () => string | undefined): void {
+  globalForPool.__loanappConnectionString = fn;
 }
 
+function connectionString(): string {
+  const url = globalForPool.__loanappConnectionString?.() ?? process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set (or no Hyperdrive binding). Copy .env.example to .env and fill it in.");
+  return url;
+}
+
+/**
+ * Serverless runtimes such as Cloudflare Workers can't reuse a socket across
+ * requests, so there each transaction gets its own short-lived client.
+ * Hyperdrive pools the real database connections behind it.
+ */
+const perTransactionClient = () => process.env.DB_CONNECTION_MODE === "per-transaction";
+
 export function getPool(): pg.Pool {
-  if (isWorkers) {
-    const url = workersConnectionString();
-    if (!url) throw new Error("No database configured: add a HYPERDRIVE binding or a DATABASE_URL secret.");
-    const pool = new pg.Pool({ connectionString: url, max: 1, maxUses: 1, statement_timeout: 15_000 });
-    ephemeralPools.add(pool);
-    return pool;
-  }
   if (!globalForPool.__loanappPool) {
-    const url = process.env.DATABASE_URL;
-    if (!url) throw new Error("DATABASE_URL is not set. Copy .env.example to .env and fill it in.");
     globalForPool.__loanappPool = new pg.Pool({
-      connectionString: url,
+      connectionString: connectionString(),
       max: Number(process.env.DATABASE_POOL_MAX ?? 10),
       idleTimeoutMillis: 30_000,
       statement_timeout: 15_000,
@@ -67,18 +65,49 @@ export async function closePool(): Promise<void> {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SCHEMA_RE = /^[a-z_][a-z0-9_]{0,62}$/;
+
+function searchPath(): string {
+  const schema = process.env.DB_SCHEMA || "public";
+  if (!SCHEMA_RE.test(schema)) throw new Error("DB_SCHEMA is not a safe identifier");
+  return schema === "public" ? "public" : `${schema}, public`;
+}
 
 /** Run `fn` in a transaction with RLS context set. Rolls back on any error. */
-export async function withTx<T>(ctx: DbContext, fn: (tx: Tx) => Promise<T>, pool: pg.Pool = getPool()): Promise<T> {
+export async function withTx<T>(ctx: DbContext, fn: (tx: Tx) => Promise<T>, pool?: pg.Pool): Promise<T> {
   if (ctx.userId && !UUID_RE.test(ctx.userId)) throw new Error("Invalid user id in DB context");
-  const client = await pool.connect();
+  let client: pg.PoolClient;
+  let release: () => Promise<void>;
+  if (!pool && perTransactionClient()) {
+    const c = new pg.Client({ connectionString: connectionString(), statement_timeout: 15_000 });
+    // On Workers the socket's read loop rejects with "This socket has been
+    // closed" after end(); without a listener that surfaces as an unhandled
+    // rejection. Query errors still reach callers through their promises.
+    let ended = false;
+    c.on("error", (e) => {
+      if (!ended) console.error("db client error:", e.message);
+    });
+    await c.connect();
+    const stream = (c as unknown as { connection?: { stream?: { on?: (ev: string, fn: (e: Error) => void) => void } } }).connection?.stream;
+    stream?.on?.("error", () => undefined);
+    client = c as unknown as pg.PoolClient;
+    release = () => {
+      ended = true;
+      return c.end().catch(() => undefined);
+    };
+  } else {
+    const pc = await (pool ?? getPool()).connect();
+    client = pc;
+    release = async () => pc.release();
+  }
   try {
     await client.query("begin");
     await client.query(
-      `select set_config('app.user_id', $1, true),
+      `select set_config('search_path', $4, true),
+              set_config('app.user_id', $1, true),
               set_config('app.system', $2, true),
               set_config('app.status_source', $3, true)`,
-      [ctx.userId ?? "", ctx.system ? "on" : "", ctx.statusSource ?? ""],
+      [ctx.userId ?? "", ctx.system ? "on" : "", ctx.statusSource ?? "", searchPath()],
     );
     const result = await fn(client);
     await client.query("commit");
@@ -87,8 +116,7 @@ export async function withTx<T>(ctx: DbContext, fn: (tx: Tx) => Promise<T>, pool
     await client.query("rollback").catch(() => undefined);
     throw err;
   } finally {
-    client.release();
-    if (ephemeralPools.has(pool)) await pool.end().catch(() => undefined);
+    await release();
   }
 }
 

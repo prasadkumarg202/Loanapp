@@ -1,5 +1,5 @@
 import "server-only";
-import type { Tx } from "@loanapp/db";
+import type { Tx } from "@/server/db";
 
 export interface AuditEntry {
   actorUserId: string | null;

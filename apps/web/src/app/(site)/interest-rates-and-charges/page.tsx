@@ -4,13 +4,12 @@ import { Badge, Container, Notice, PageHeader, Panel } from "@/components/ui";
 import { purposeLabel } from "@/lib/domain";
 import { publishedProducts } from "@/server/customer/service";
 import { GUIDES } from "@/content/guides";
+import { seoMetadata } from "@/server/seo/metadata";
 
 export const dynamic = "force-dynamic";
-export const metadata = {
-  title: "Interest rates and charges",
-  description: "Published rate ranges and fees for the products listed on this platform, each with its data status and verification date.",
-  alternates: { canonical: "/interest-rates-and-charges" },
-};
+export function generateMetadata() {
+  return seoMetadata("/interest-rates-and-charges");
+}
 
 export default async function Page() {
   const products = await publishedProducts().catch(() => null);

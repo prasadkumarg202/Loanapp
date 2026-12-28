@@ -11,7 +11,7 @@ import {
   type SortKey,
 } from "@loanapp/finance";
 import { Badge, Button, Notice, Panel, Select } from "@/components/ui";
-import { EMPLOYMENT_TYPES, LOAN_PURPOSES } from "@/lib/domain";
+import { EMPLOYMENT_TYPES, LOAN_PURPOSES, PURPOSE_GROUPS } from "@/lib/domain";
 import { AMOUNT_PRESETS, NumField, TENURE_PRESETS } from "./fields";
 
 const STATUS_BADGE = {
@@ -20,10 +20,11 @@ const STATUS_BADGE = {
   verified: { tone: "success", text: "Verified" },
 } as const;
 
-export function CompareOffers({ products, initial }: { products: ComparableProduct[]; initial: { amount: number; years: number } }) {
+export function CompareOffers({ products, initial }: { products: ComparableProduct[]; initial: { amount: number; years: number; purpose?: LoanPurpose; lowScore?: boolean } }) {
   const [amount, setAmount] = useState(initial.amount);
   const [years, setYears] = useState(initial.years);
-  const [purpose, setPurpose] = useState<LoanPurpose>("purchase");
+  const [purpose, setPurpose] = useState<LoanPurpose>(initial.purpose ?? "purchase");
+  const [lowScore, setLowScore] = useState(initial.lowScore ?? false);
   const [applicant, setApplicant] = useState<EmploymentType>("salaried");
   const [ratePoint, setRatePoint] = useState<"min" | "max">("min");
   const [sort, setSort] = useState<SortKey>("total_cost");
@@ -31,10 +32,10 @@ export function CompareOffers({ products, initial }: { products: ComparableProdu
 
   const offers = useMemo(
     () =>
-      amount >= 100_000 && years >= 1
-        ? compareProducts(products, { loanAmount: amount, tenureMonths: years * 12, purpose, applicantType: applicant, ratePoint, gstOnFeesPercent: 18 }, sort)
+      amount >= 25_000 && years >= 1
+        ? compareProducts(products, { loanAmount: amount, tenureMonths: years * 12, purpose, applicantType: applicant, ratePoint, gstOnFeesPercent: 18, lowCreditScoreOnly: lowScore }, sort)
         : [],
-    [products, amount, years, purpose, applicant, ratePoint, sort],
+    [products, amount, years, purpose, applicant, ratePoint, sort, lowScore],
   );
   const fits = offers.filter((o) => o.fits);
   const misfits = offers.filter((o) => !o.fits);
@@ -48,13 +49,18 @@ export function CompareOffers({ products, initial }: { products: ComparableProdu
         </Notice>
       )}
       <Panel className="grid gap-5 p-5 md:grid-cols-2 lg:grid-cols-4">
-        <NumField label="Loan amount" value={amount} onChange={setAmount} min={100_000} max={50_000_000} step={100_000} prefix="₹" hint={formatINRCompact(amount)} presets={AMOUNT_PRESETS} />
+        <NumField label="Loan amount" value={amount} onChange={setAmount} min={25_000} max={50_000_000} step={25_000} prefix="₹" hint={formatINRCompact(amount)}
+          presets={purpose === "personal" || purpose === "msme_business" ? [{ label: "₹1 L", value: 100_000 }, { label: "₹3 L", value: 300_000 }, { label: "₹5 L", value: 500_000 }, { label: "₹10 L", value: 1_000_000 }] : AMOUNT_PRESETS} />
         <NumField label="Tenure" value={years} onChange={setYears} min={1} max={30} suffix="years" presets={TENURE_PRESETS} />
         <div className="space-y-4">
           <div className="space-y-1.5">
             <label htmlFor="purpose" className="text-sm font-semibold">Loan purpose</label>
             <Select id="purpose" value={purpose} onChange={(e) => setPurpose(e.target.value as LoanPurpose)}>
-              {LOAN_PURPOSES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+              {PURPOSE_GROUPS.map((g) => (
+                <optgroup key={g.key} label={g.label}>
+                  {LOAN_PURPOSES.filter((p) => p.group === g.key).map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+                </optgroup>
+              ))}
             </Select>
           </div>
           <div className="space-y-1.5">
@@ -81,6 +87,10 @@ export function CompareOffers({ products, initial }: { products: ComparableProdu
               <option value="rate">Interest rate</option>
             </Select>
           </div>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={lowScore} onChange={(e) => setLowScore(e.target.checked)} className="mt-0.5 h-4 w-4 accent-blue" />
+            <span>Only lenders that consider low or no credit scores</span>
+          </label>
         </div>
       </Panel>
 
@@ -113,6 +123,7 @@ export function CompareOffers({ products, initial }: { products: ComparableProdu
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
                       <Badge tone={STATUS_BADGE[o.product.dataStatus].tone}>{STATUS_BADGE[o.product.dataStatus].text}</Badge>
                       {i === 0 && sort === "total_cost" && <Badge tone="info">Lowest total cost here</Badge>}
+                      {o.product.considersLowCreditScore && <Badge>Considers low scores</Badge>}
                     </div>
                     <p className="mt-1 text-xs text-muted">
                       {o.product.lastVerifiedOn ? `Checked ${o.product.lastVerifiedOn}` : "Not verified against a source"}

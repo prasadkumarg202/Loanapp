@@ -7,4 +7,6 @@ export const TEST_ENV = {
   NOTIFICATIONS_MODE: "mock",
   STORAGE_LOCAL_DIR: "./.test-storage",
   SANDBOX_LENDER_WEBHOOK_SECRET: "sandbox-webhook-secret-for-tests",
+  DB_MODE: process.env.DB_MODE ?? "standard",
+  DB_SCHEMA: process.env.DB_SCHEMA ?? "public",
 };

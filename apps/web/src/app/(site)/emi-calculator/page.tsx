@@ -1,11 +1,10 @@
 import { EmiCalculator } from "@/components/calc/EmiCalculator";
 import { Container, PageHeader } from "@/components/ui";
+import { seoMetadata } from "@/server/seo/metadata";
 
-export const metadata = {
-  title: "Home loan EMI calculator with amortization schedule",
-  description: "Calculate your home loan EMI, total interest and repayment, see the year-by-year schedule, test a prepayment, and download the schedule as CSV.",
-  alternates: { canonical: "/emi-calculator" },
-};
+export function generateMetadata() {
+  return seoMetadata("/emi-calculator");
+}
 
 const clamp = (v: string | undefined, min: number, max: number, d: number) => {
   const n = Number(v);

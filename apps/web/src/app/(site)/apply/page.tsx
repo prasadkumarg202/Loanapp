@@ -10,7 +10,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
   await requireUser(`/apply${qs ? `?${qs}` : ""}`);
   return (
     <Container className="max-w-3xl py-12">
-      <PageHeader title="Start your application" lead="If you've started one for the same purpose, we'll take you back to it." />
+      <PageHeader title="Start your application" lead="Home, land, personal or business — the same guided steps. If you&apos;ve started one for the same purpose, we&apos;ll take you back to it." />
       <div className="mt-8"><StartForm purpose={sp.purpose} product={sp.product} /></div>
     </Container>
   );

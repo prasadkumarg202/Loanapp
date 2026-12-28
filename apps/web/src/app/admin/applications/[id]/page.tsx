@@ -16,7 +16,8 @@ import { StatusBadge } from "@/components/account/StatusBadge";
 import { Timeline } from "@/components/account/Timeline";
 import { Badge, Input, Notice, Panel, Select, Textarea } from "@/components/ui";
 import { DOC_TYPES } from "@/lib/documents";
-import { employmentLabel, purposeLabel, STATUS_META } from "@/lib/domain";
+import { CREDIT_CONCERNS, CREDIT_SCORE_BANDS, employmentLabel, lowScoreProfile, purposeLabel, STATUS_META } from "@/lib/domain";
+import { LOAN_USES } from "@/lib/validation";
 import { getStaffApplication, staffList } from "@/server/admin/service";
 import { checklistStatus, missingSections } from "@/server/applications/service";
 import { staffNextStatuses } from "@/server/applications/state";
@@ -64,6 +65,18 @@ export default async function StaffApplication({ params }: { params: Promise<{ i
                 <div><dt className="text-muted">Employment</dt><dd>{a.incomes.filter((i) => !i.co_applicant_id).map((i) => `${employmentLabel(i.employment_type)}, ${i.employer_or_business}, ${i.years_in_current_work} yrs`).join("") || "—"}</dd></div>
                 <div><dt className="text-muted">Household income incl. co-applicants</dt><dd className="num">{formatINR(income)} / month</dd></div>
                 <div><dt className="text-muted">Existing EMIs</dt><dd className="num">{formatINR(totalEmi)} / month ({income ? Math.round((totalEmi / income) * 100) : 0}% of income)</dd></div>
+                <div className="sm:col-span-2"><dt className="text-muted">Credit history (self-declared, not a bureau check)</dt><dd className="flex flex-wrap items-center gap-2">
+                  {CREDIT_SCORE_BANDS.find((b) => b.value === app.credit_score_band)?.label ?? "Not answered"}
+                  {lowScoreProfile(app.credit_score_band, app.credit_concerns) && <Badge tone="warn">Route to lenders that consider low scores</Badge>}
+                  {(app.credit_concerns ?? []).map((c) => <Badge key={c}>{CREDIT_CONCERNS.find((x) => x.value === c)?.label ?? c}</Badge>)}
+                </dd></div>
+                {app.loan_use && <div><dt className="text-muted">Loan use</dt><dd>{LOAN_USES.find(([v]) => v === app.loan_use)?.[1] ?? app.loan_use}</dd></div>}
+                {a.business && (
+                  <div className="sm:col-span-2"><dt className="text-muted">Business</dt><dd className="num">
+                    {a.business.business_name}, {a.business.constitution.replace(/_/g, " ")}, {a.business.industry.replace(/_/g, " ")}, {a.business.years_in_business} yrs. Turnover {formatINR(a.business.annual_turnover)}{a.business.annual_net_profit != null ? `, profit ${formatINR(a.business.annual_net_profit)}` : ""}. Udyam {a.business.udyam_registered ? "yes" : "no"}, GST {a.business.gst_registered ? "yes" : "no"}, security {a.business.collateral_available ? "available" : "not offered"}.
+                  </dd></div>
+                )}
+                {a.property?.land_area_acres != null && <div><dt className="text-muted">Land area</dt><dd className="num">{a.property.land_area_acres} acres{a.property.applicant_is_agriculturist === false ? ". Not an agriculturist: check state rules" : a.property.applicant_is_agriculturist ? ". Declared agriculturist" : ""}</dd></div>}
                 <div><dt className="text-muted">Property</dt><dd>{a.property?.property_identified ? `${a.property.property_type ?? ""}, ${a.property.city ?? ""}${a.property.estimated_value ? `, ${formatINR(a.property.estimated_value)}` : ""}` : "Not identified"}</dd></div>
                 <div><dt className="text-muted">Down payment</dt><dd className="num">{a.property ? formatINR(a.property.down_payment) : "—"}</dd></div>
                 <div><dt className="text-muted">Lender preference</dt><dd>{a.product ? `${a.product.partner_name} — ${a.product.name}` : "None (routes to sandbox in MVP)"}</dd></div>

@@ -13,9 +13,10 @@
     "test:e2e": "node e2e/run.mjs",
     "jobs": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/jobs.ts",
     "cf:build": "node scripts/cf-build.mjs",
-    "preview": "node scripts/cf-build.mjs && opennextjs-cloudflare preview",
-    "deploy": "node scripts/cf-build.mjs && opennextjs-cloudflare deploy -- --keep-vars",
-    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
+    "cf:preview": "node scripts/cf-build.mjs && opennextjs-cloudflare preview",
+    "cf:deploy": "node scripts/cf-build.mjs && opennextjs-cloudflare deploy -- --keep-vars",
+    "cf:typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
+    "cf:deploy:preview": "node scripts/cf-build.mjs && opennextjs-cloudflare deploy -c wrangler.preview.jsonc -- --keep-vars"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "5.3.0",
@@ -25,7 +26,6 @@
     "@hookform/resolvers": "6.0.0",
     "@loanapp/db": "workspace:*",
     "@loanapp/finance": "workspace:*",
-    "@opennextjs/cloudflare": "1.21.2",
     "@radix-ui/react-slot": "1.5.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
@@ -40,6 +40,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "^1.21.2",
     "@tailwindcss/postcss": "4.3.3",
     "@types/node": "22.20.5",
     "@types/pg": "8.23.1",
@@ -54,6 +55,6 @@
     "tsx": "4.23.15",
     "typescript": "6.0.3",
     "vitest": "5.0.5",
-    "wrangler": "4.177.0"
+    "wrangler": "^4.177.0"
   }
 }

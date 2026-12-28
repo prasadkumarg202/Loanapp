@@ -96,7 +96,7 @@ export function EmiCalculator({ initial }: { initial: { amount: number; rate: nu
                 <table className="data-table">
                   <thead><tr><th>Option</th><th className="text-right">Interest saved</th><th className="text-right">Loan ends</th><th className="text-right">EMI after prepayment</th></tr></thead>
                   <tbody>
-                    <tr><td>Keep EMI, shorten tenure</td><td className="num text-right font-semibold text-teal">{formatINR(prepayCalc.reduceTenure.interestSaved)}</td><td className="num text-right">{formatTenure(prepayCalc.reduceTenure.months)} <span className="text-muted">({prepayCalc.reduceTenure.monthsSaved} months sooner)</span></td><td className="num text-right">{formatINR(calc.emi)}</td></tr>
+                    <tr><td>Keep EMI, shorten tenure</td><td className="num text-right font-semibold text-teal-text">{formatINR(prepayCalc.reduceTenure.interestSaved)}</td><td className="num text-right">{formatTenure(prepayCalc.reduceTenure.months)} <span className="text-muted">({prepayCalc.reduceTenure.monthsSaved} months sooner)</span></td><td className="num text-right">{formatINR(calc.emi)}</td></tr>
                     <tr><td>Keep tenure, lower EMI</td><td className="num text-right font-semibold">{formatINR(prepayCalc.reduceEmi.interestSaved)}</td><td className="num text-right">{formatTenure(prepayCalc.reduceEmi.months)}</td><td className="num text-right">{formatINR(prepayCalc.reduceEmi.finalEmi)}</td></tr>
                   </tbody>
                 </table>

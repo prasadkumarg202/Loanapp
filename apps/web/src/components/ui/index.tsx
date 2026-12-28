@@ -105,7 +105,7 @@ export function Badge({
     neutral: "border-line bg-canvas text-ink-soft",
     info: "border-blue/25 bg-sky text-blue-dark",
     warn: "border-amber/30 bg-amber-tint text-amber",
-    success: "border-teal/30 bg-teal-tint text-teal",
+    success: "border-teal/30 bg-teal-tint text-teal-text",
     danger: "border-red/30 bg-red-tint text-red",
   } as const;
   return (

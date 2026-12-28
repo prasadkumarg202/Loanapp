@@ -5,7 +5,7 @@ import type { StaffRole } from "@/lib/domain";
  * map decides what the UI offers and is checked again in every server action.
  */
 export const PERMISSIONS = {
-  "admin.dashboard": ["super_admin", "operations_manager", "loan_officer", "document_reviewer", "partner_manager", "support_agent", "auditor"],
+  "admin.dashboard": ["super_admin", "operations_manager", "loan_officer", "document_reviewer", "partner_manager", "support_agent", "auditor", "seo_manager"],
   "applications.view": ["super_admin", "operations_manager", "loan_officer", "document_reviewer", "support_agent", "auditor"],
   "applications.edit": ["super_admin", "operations_manager", "loan_officer"],
   "applications.assign": ["super_admin", "operations_manager"],
@@ -22,6 +22,7 @@ export const PERMISSIONS = {
   "users.manage": ["super_admin"],
   "integrations.view": ["super_admin", "operations_manager", "auditor"],
   "sandbox.simulate": ["super_admin", "operations_manager"],
+  "seo.manage": ["super_admin", "seo_manager"],
 } as const satisfies Record<string, readonly StaffRole[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

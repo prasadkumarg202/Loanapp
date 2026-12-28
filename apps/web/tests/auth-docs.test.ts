@@ -6,7 +6,7 @@ import { signToken } from "@/server/crypto";
 import { notify } from "@/server/notifications/service";
 import { can } from "@/server/auth/permissions";
 import { canTransition } from "@/server/applications/state";
-import { EICAR, PDF, PNG, completeDraft, owner, signUp, uniquePhone } from "./helpers";
+import { EICAR, PDF, PNG, completeDraft, owner, signUp, staff, uniquePhone } from "./helpers";
 
 describe("OTP authentication", () => {
   it("normalises Indian mobile formats", () => {
@@ -116,9 +116,10 @@ describe("documents", () => {
     const expired = signToken("download", { u: u.id, doc: docId }, -1);
     expect(await readForDownload(u, docId, expired)).toMatchObject({ ok: false, status: 410 });
     await expect(createDownloadUrl(other, docId)).rejects.toMatchObject({ code: "not_found" });
-    const logs = await owner((c) => c.query("select metadata from audit_logs where action = 'document.download' and entity_id = $1", [docId]));
-    expect(logs.rowCount).toBe(1);
-    expect(JSON.stringify(logs.rows)).not.toMatch(/%PDF/);
+    const auditor = await staff("auditor");
+    const logs = await withTx({ userId: auditor.id }, (tx) => many<{ metadata: unknown }>(tx, "select metadata from audit_logs where action = 'document.download' and entity_id = $1", [docId]));
+    expect(logs).toHaveLength(1);
+    expect(JSON.stringify(logs)).not.toMatch(/%PDF/);
   });
 });
 

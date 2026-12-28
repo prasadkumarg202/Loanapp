@@ -18,6 +18,10 @@ What has to happen between this MVP and real customers. Items are grouped by own
 | Malware scanning | Dev heuristic; ClamAV client present | A running clamd (or a commercial scanning service) — production refuses uploads without it |
 | Object storage | Local private folder | Implement the S3/R2 driver (private bucket, presigned PUT/GET, server-side encryption) |
 
+| "Considers low credit scores" flag | Set on fictional demo products only | Set only when a partner confirms in writing that it lends to low or thin credit profiles |
+| Farm land loans | Application flow and checklist | Partners that actually offer land purchase loans in each state; most such schemes are for farmers |
+| MSME schemes (CGTMSE, Mudra) | Explained in content only | Lender partners that originate under these schemes |
+
 ## 2. Legal and compliance (qualified counsel)
 
 - [ ] Operating model under RBI digital lending rules: is the platform a Lending Service Provider for its partners? Disclosures, key fact statements, cooling-off, and grievance obligations that follow.
@@ -25,6 +29,8 @@ What has to happen between this MVP and real customers. Items are grouped by own
 - [ ] Retention: set `retention_until` policy per record type (currently 8 years for submitted applications and documents, 180 days for idle drafts — placeholders).
 - [ ] Privacy policy, terms and grievance pages (currently marked as drafts on the site); publish Grievance Officer details.
 - [ ] Partner and referral-fee disclosures on "How we earn".
+- [ ] Review the low credit score page and the "considers low scores" marketing for fair-practice and advertising rules; no approval may be implied.
+- [ ] Personal and MSME loans: Key Fact Statement and APR disclosure obligations sit with the lender, but confirm what the platform must show before referral.
 - [ ] Hindi and Telugu interface strings reviewed by native speakers; decide whether legal pages need translation.
 
 ## 3. Security
@@ -52,6 +58,6 @@ What has to happen between this MVP and real customers. Items are grouped by own
 
 ## 5. Verified in this MVP
 
-- 38 unit tests for EMI, schedules, prepayment, eligibility (including age and LTV boundaries), balance transfer, planners, comparison and formatting.
-- 33 integration tests against Postgres with RLS active: cross-customer isolation, role visibility (support can't see documents, partner managers can't see applications, loan officers limited to their queue), internal notes hidden from customers, append-only audit log, lender-only decision statuses, OTP hashing/lockout/expiry/rate limits, sessions, upload type/size/malware/token checks, signed downloads, idempotent submission, duplicate detection, full sandbox lifecycle, webhook signature, staleness and replay handling, withdrawal, notification dedupe and opt-in.
-- 23-step browser journey with axe accessibility checks (no serious or critical violations on the pages checked), mobile layout check at 390 px, customer blocked from the operations portal.
+- 44 unit tests for EMI, eligibility for personal, plot and farm land loans, schedules, prepayment, eligibility (including age and LTV boundaries), balance transfer, planners, comparison and formatting.
+- 49 integration tests against Postgres with RLS active, including every new loan type end to end, business-details privacy, per-type document checklists, amount and tenure limits per type, and the low-score staff filter. Also: cross-customer isolation, role visibility (support can't see documents, partner managers can't see applications, loan officers limited to their queue), internal notes hidden from customers, append-only audit log, lender-only decision statuses, OTP hashing/lockout/expiry/rate limits, sessions, upload type/size/malware/token checks, signed downloads, idempotent submission, duplicate detection, full sandbox lifecycle, webhook signature, staleness and replay handling, withdrawal, notification dedupe and opt-in.
+- 28-step browser journey, including a personal loan applied for with a low score and the staff low-score filter, with axe accessibility checks (no serious or critical violations on the pages checked), mobile layout check at 390 px, customer blocked from the operations portal.

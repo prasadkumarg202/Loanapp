@@ -2,9 +2,14 @@ import Link from "next/link";
 import { HeroSheet } from "@/components/calc/HeroSheet";
 import { Button, Container } from "@/components/ui";
 import { brand } from "@/lib/brand";
-import { LOAN_PURPOSES } from "@/lib/domain";
+import { LOAN_PURPOSES, PURPOSE_GROUPS } from "@/lib/domain";
 import { getDict } from "@/lib/i18n-server";
 import { GUIDES } from "@/content/guides";
+import { seoMetadata } from "@/server/seo/metadata";
+
+export function generateMetadata() {
+  return seoMetadata("/");
+}
 
 export default async function HomePage() {
   const { t } = await getDict();
@@ -15,6 +20,7 @@ export default async function HomePage() {
           <div className="pt-2 lg:pt-8">
             <h1 className="max-w-[16ch] text-4xl font-bold md:text-[3.4rem] md:leading-[1.05]">{t.home.title}</h1>
             <p className="mt-5 max-w-[52ch] text-lg text-ink-soft">{t.home.lead}</p>
+            <p className="mt-3 max-w-[52ch] text-ink-soft"><Link href="/loans">{t.home.alsoOffer}</Link></p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button asChild size="lg"><Link href="/home-loan-eligibility-calculator">{t.home.checkEligibility}</Link></Button>
               <Button asChild size="lg" variant="outline"><Link href="/compare-home-loans">{t.home.compareOffers}</Link></Button>
@@ -32,21 +38,35 @@ export default async function HomePage() {
       <section aria-labelledby="products">
         <Container className="py-16">
           <h2 id="products" className="text-3xl">{t.home.productsTitle}</h2>
-          <ul className="mt-8 grid border-t border-line md:grid-cols-2 md:gap-x-10">
-            {LOAN_PURPOSES.map((p) => (
-              <li key={p.value} className="border-b border-line">
-                <Link href={p.href} className="group flex items-center justify-between gap-6 py-5 text-ink no-underline hover:no-underline">
-                  <span>
-                    <span className="block font-display text-lg font-semibold group-hover:text-blue">{p.label}</span>
-                    <span className="block text-sm text-muted">{p.short}</span>
-                  </span>
-                  <span aria-hidden className="text-line-strong transition-colors group-hover:text-blue">
-                    <svg width="20" height="20" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-                  </span>
-                </Link>
-              </li>
+          <div className="mt-8 grid gap-10 lg:grid-cols-3">
+            {PURPOSE_GROUPS.map((g) => (
+              <div key={g.key}>
+                <h3 className="border-b-2 border-ink pb-2 text-lg">{g.label}</h3>
+                <ul>
+                  {LOAN_PURPOSES.filter((p) => p.group === g.key).map((p) => (
+                    <li key={p.value} className="border-b border-line">
+                      <Link href={p.href} className="group flex items-center justify-between gap-6 py-4 text-ink no-underline hover:no-underline">
+                        <span>
+                          <span className="block font-display font-semibold group-hover:text-blue">{p.label}</span>
+                          <span className="block text-sm text-muted">{p.short}</span>
+                        </span>
+                        <span aria-hidden className="text-line-strong transition-colors group-hover:text-blue">
+                          <svg width="20" height="20" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
+          </div>
+          <div className="mt-12 flex flex-col gap-4 rounded-lg border border-line bg-canvas p-6 md:flex-row md:items-center md:justify-between">
+            <div>
+              <h3 className="text-xl">{t.home.lowScoreTitle}</h3>
+              <p className="mt-1 max-w-2xl text-ink-soft">{t.home.lowScoreBody}</p>
+            </div>
+            <Button asChild variant="outline"><Link href="/low-credit-score-loans">{t.home.lowScoreCta}</Link></Button>
+          </div>
         </Container>
       </section>
 

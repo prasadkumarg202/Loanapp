@@ -1,5 +1,5 @@
 import "server-only";
-import { one, withTx, many } from "@loanapp/db";
+import { one, withTx, many } from "@/server/db";
 import { ProviderNotConfigured, providerFor } from "./providers";
 import { templates, type Channel, type TemplateKey, type TemplateVars } from "./templates";
 

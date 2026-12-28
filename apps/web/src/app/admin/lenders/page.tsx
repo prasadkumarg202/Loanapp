@@ -1,4 +1,4 @@
-import { partnerAction, publishAction, rateAction } from "@/app/actions/admin";
+import { lowScoreAction, partnerAction, publishAction, rateAction } from "@/app/actions/admin";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { Badge, Button, Input, Notice, Panel, Select } from "@/components/ui";
 import { purposeLabel } from "@/lib/domain";
@@ -17,7 +17,7 @@ export default async function LendersPage() {
     <div className="space-y-8">
       <div>
         <h1 className="text-3xl">Lenders and rates</h1>
-        <p className="mt-2 max-w-3xl text-muted">Every published rate needs a source and the date it was checked before it can be marked verified. Rates are append-only: each change adds a record, so the history stays auditable.</p>
+        <p className="mt-2 max-w-3xl text-muted">Every published rate needs a source and the date it was checked before it can be marked verified. Rates are append-only: each change adds a record, so the history stays auditable. Mark a product as considering low credit scores only when the lender has confirmed it in writing.</p>
       </div>
       <Notice tone="warn" title="All current lenders are fictional demo data">Replace them with authorised partners before launch. A partner can receive applications only when it is authorised and has a registered, live adapter.</Notice>
 
@@ -62,6 +62,12 @@ export default async function LendersPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone={p.data_status === "verified" ? "success" : "warn"}>{p.data_status}</Badge>
                 <Badge tone={p.is_published ? "info" : "neutral"}>{p.is_published ? "Published" : "Hidden"}</Badge>
+                {p.considers_low_credit_score && <Badge tone="info">Considers low scores</Badge>}
+                {manage && (
+                  <form action={lowScoreAction.bind(null, p.id, !p.considers_low_credit_score)}>
+                    <Button type="submit" size="sm" variant="ghost">{p.considers_low_credit_score ? "Remove low-score flag" : "Mark: considers low scores"}</Button>
+                  </form>
+                )}
                 {manage && (
                   <form action={publishAction.bind(null, p.id, !p.is_published)}>
                     <Button type="submit" size="sm" variant="ghost">{p.is_published ? "Unpublish" : "Publish"}</Button>

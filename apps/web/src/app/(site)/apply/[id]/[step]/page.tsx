@@ -4,21 +4,23 @@ import { notFound, redirect } from "next/navigation";
 import { formatINR, formatTenure } from "@loanapp/finance";
 import {
   basicAction,
+  businessAction,
   coApplicantAction,
   documentsContinueAction,
   incomeAction,
   liabilitiesAction,
   loanAction,
+  loanUseAction,
   propertyAction,
   reviewAction,
   submitAction,
 } from "@/app/actions/apply";
 import { DocumentList } from "@/components/documents/DocumentList";
 import { Button, Notice } from "@/components/ui";
-import { BasicForm, CoApplicantForm, IncomeForm, LiabilitiesForm, LoanForm, PropertyForm, ReviewForm, SubmitForm } from "@/components/wizard/forms";
+import { BasicForm, BusinessForm, CoApplicantForm, IncomeForm, LiabilitiesForm, LoanForm, LoanUseForm, PropertyForm, ReviewForm, SubmitForm } from "@/components/wizard/forms";
 import { WizardShell } from "@/components/wizard/WizardShell";
-import { employmentLabel, purposeLabel } from "@/lib/domain";
-import { CONSENTS } from "@/lib/validation";
+import { CREDIT_SCORE_BANDS, employmentLabel, purposeLabel } from "@/lib/domain";
+import { CONSENTS, LOAN_USES } from "@/lib/validation";
 import { stepByKey, stepByNumber, type StepKey } from "@/lib/wizard";
 import { AppError, checklistStatus, getOwnApplication, missingSections } from "@/server/applications/service";
 import { requireUser } from "@/server/auth/session";
@@ -92,21 +94,42 @@ export default async function StepPage({ params, searchParams }: { params: Promi
         <LoanForm
           appId={id}
           action={loanAction.bind(null, id)}
-          products={products.map((p) => ({ id: p.id, label: `${p.partner} — ${p.name}`, purposes: p.purposes, illustrative: p.data_status !== "verified" }))}
+          products={products.map((p) => ({ id: p.id, label: `${p.partner} — ${p.name}`, purposes: p.purposes, illustrative: p.data_status !== "verified", lowScore: p.considers_low_credit_score }))}
           d={{
             loanPurpose: app.loan_purpose,
             requestedAmount: s(app.requested_amount),
-            tenureYears: app.tenure_months ? String(Math.round(app.tenure_months / 12)) : "20",
+            tenureMonths: s(app.tenure_months),
             preferredProductId: s(app.preferred_product_id ?? product),
+            creditScoreBand: s(app.credit_score_band),
+            creditConcerns: app.credit_concerns ?? [],
           }}
         />
       );
       break;
     }
     case "property":
-      body = (
+      body = app.loan_purpose === "personal" ? (
+        <LoanUseForm appId={id} action={loanUseAction.bind(null, id)} value={s(app.loan_use)} />
+      ) : app.loan_purpose === "msme_business" ? (
+        <BusinessForm
+          appId={id}
+          action={businessAction.bind(null, id)}
+          d={{
+            businessName: s(full.business?.business_name ?? primary?.employer_or_business),
+            constitution: s(full.business?.constitution),
+            industry: s(full.business?.industry),
+            yearsInBusiness: s(full.business?.years_in_business ?? primary?.years_in_current_work),
+            annualTurnover: s(full.business?.annual_turnover),
+            annualNetProfit: s(full.business?.annual_net_profit),
+            udyamRegistered: full.business ? (full.business.udyam_registered ? "yes" : "no") : "no",
+            gstRegistered: full.business ? (full.business.gst_registered ? "yes" : "no") : "no",
+            collateralAvailable: full.business ? (full.business.collateral_available ? "yes" : "no") : "no",
+          }}
+        />
+      ) : (
         <PropertyForm
           appId={id}
+          purpose={app.loan_purpose}
           action={propertyAction.bind(null, id)}
           d={{
             propertyIdentified: property ? (property.property_identified ? "yes" : "no") : "yes",
@@ -118,6 +141,8 @@ export default async function StepPage({ params, searchParams }: { params: Promi
             pincode: s(property?.pincode),
             estimatedValue: s(property?.estimated_value),
             downPayment: s(property?.down_payment),
+            landAreaAcres: s(property?.land_area_acres),
+            applicantIsAgriculturist: property?.applicant_is_agriculturist == null ? "" : property.applicant_is_agriculturist ? "yes" : "no",
           }}
         />
       );
@@ -163,7 +188,12 @@ export default async function StepPage({ params, searchParams }: { params: Promi
               ["Existing EMIs", liabilities.length ? `${liabilities.length} loan${liabilities.length > 1 ? "s" : ""}, ${formatINR(totalEmis)} a month` : "None", "liabilities"],
               ["Loan", app.requested_amount ? `${purposeLabel(app.loan_purpose)}, ${formatINR(app.requested_amount)} over ${formatTenure(app.tenure_months ?? 0)}` : "Not completed", "loan"],
               ["Lender preference", full.product ? `${full.product.partner_name} — ${full.product.name}${full.product.data_status !== "verified" ? " (demo data)" : ""}` : "Decide later", "loan"],
-              ["Property", property ? (property.property_identified ? `${property.city ?? ""} ${property.estimated_value ? `valued at ${formatINR(property.estimated_value)}` : ""}`.trim() : "Not chosen yet") + `, down payment ${formatINR(property.down_payment)}` : "Not completed", "property"],
+              ["Credit history (as you told us)", CREDIT_SCORE_BANDS.find((b) => b.value === app.credit_score_band)?.label ?? "Not answered", "loan"],
+              ...(app.loan_purpose === "personal"
+                ? [["Loan use", LOAN_USES.find(([v]) => v === app.loan_use)?.[1] ?? "Not completed", "property"]]
+                : app.loan_purpose === "msme_business"
+                  ? [["Business", full.business ? `${full.business.business_name}, ${full.business.years_in_business} yrs, turnover ${formatINR(full.business.annual_turnover)}` : "Not completed", "property"]]
+                  : [["Property", property ? (property.property_identified ? `${property.city ?? ""} ${property.estimated_value ? `valued at ${formatINR(property.estimated_value)}` : ""}`.trim() : "Not chosen yet") + (property.down_payment ? `, your contribution ${formatINR(property.down_payment)}` : "") : "Not completed", "property"]]),
               ["Co-applicants", coApplicants.length ? coApplicants.map((c) => c.full_name).join(", ") : "None", "co-applicant"],
               ["Documents", `${full.documents.length ? new Set(full.documents.map((d) => d.doc_type)).size : 0} uploaded`, "documents"],
             ].map(([k, v, step]) => (

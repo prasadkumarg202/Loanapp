@@ -25,6 +25,16 @@ export const DOC_TYPES: Record<string, DocType> = {
   existing_loan_statement: { key: "existing_loan_statement", label: "Existing loan statement", hint: "Statement and sanction letter of the loan you want to transfer or top up." },
   co_applicant_identity: { key: "co_applicant_identity", label: "Co-applicant identity and address proof", hint: "Same documents as for the main applicant." },
   co_applicant_income: { key: "co_applicant_income", label: "Co-applicant income proof", hint: "Salary slips or ITR, depending on how they earn." },
+  udyam_certificate: { key: "udyam_certificate", label: "Udyam registration certificate", hint: "Download it from the Udyam portal. If you're not registered yet, registration is free online." },
+  gst_returns: { key: "gst_returns", label: "GST returns (last 12 months)", hint: "GSTR-3B summaries are usually enough." },
+  business_bank_statements: { key: "business_bank_statements", label: "Business bank statements (last 12 months)", hint: "Current account statements as PDF from net banking." },
+  partner_kyc: { key: "partner_kyc", label: "Partners' or directors' ID and address proof", hint: "For partnerships, LLPs and companies, plus the partnership deed or incorporation documents." },
+  plot_title_documents: { key: "plot_title_documents", label: "Plot title documents", hint: "Sale deed of the current owner and the earlier title chain." },
+  layout_approval: { key: "layout_approval", label: "Layout or plot approval", hint: "Approval of the layout by the local planning authority." },
+  encumbrance_certificate: { key: "encumbrance_certificate", label: "Encumbrance certificate", hint: "From the sub-registrar's office, showing the land is free of loans and disputes." },
+  land_records: { key: "land_records", label: "Land records", hint: "The state's record of rights for the land (for example pahani, 7/12 extract, patta or khatauni) in the seller's name." },
+  agricultural_income_proof: { key: "agricultural_income_proof", label: "Proof of farming activity or income", hint: "Land you already farm, crop sale receipts, or a certificate from the local revenue office." },
+  income_proof: { key: "income_proof", label: "Income proof", hint: "Salary slips or ITR, depending on how you earn." },
 };
 
 export interface ChecklistContext {
@@ -33,6 +43,8 @@ export interface ChecklistContext {
   residentialStatus: "resident" | "nri" | null;
   hasCoApplicant: boolean;
   propertyIdentified: boolean;
+  /** MSME only. */
+  business?: { udyamRegistered: boolean; gstRegistered: boolean; constitution: string } | null;
 }
 
 export interface ChecklistItem extends DocType {
@@ -47,6 +59,17 @@ export function buildChecklist(ctx: ChecklistContext): ChecklistItem[] {
   const req = (k: string): ChecklistItem => ({ ...DOC_TYPES[k]!, required: true });
   const opt = (k: string): ChecklistItem => ({ ...DOC_TYPES[k]!, required: false });
   const items: ChecklistItem[] = [req("identity_proof"), req("address_proof"), req("tax_id")];
+
+  if (ctx.purpose === "msme_business") {
+    const b = ctx.business;
+    items.push(req("business_bank_statements"), req("itr"), req("business_financials"));
+    items.push(b?.udyamRegistered ? req("udyam_certificate") : opt("udyam_certificate"));
+    if (b?.gstRegistered) items.push(req("gst_returns"));
+    if (!b?.gstRegistered) items.push(opt("business_proof"));
+    if (b && b.constitution !== "proprietorship") items.push(req("partner_kyc"));
+    if (ctx.hasCoApplicant) items.push(req("co_applicant_identity"), req("co_applicant_income"));
+    return dedupe(items);
+  }
 
   switch (ctx.employmentType) {
     case "salaried":
@@ -63,6 +86,22 @@ export function buildChecklist(ctx: ChecklistContext): ChecklistItem[] {
       items.push(req("bank_statements"));
   }
 
+  if (ctx.purpose === "personal") {
+    if (ctx.hasCoApplicant) items.push(req("co_applicant_identity"), req("co_applicant_income"));
+    return dedupe(items);
+  }
+  if (ctx.purpose === "plot_purchase") {
+    if (ctx.propertyIdentified) items.push(req("sale_agreement"), req("plot_title_documents"), req("layout_approval"), opt("encumbrance_certificate"));
+    if (ctx.hasCoApplicant) items.push(req("co_applicant_identity"), req("co_applicant_income"));
+    return dedupe(items);
+  }
+  if (ctx.purpose === "agricultural_land") {
+    if (ctx.propertyIdentified) items.push(req("sale_agreement"), req("land_records"), req("encumbrance_certificate"));
+    items.push(opt("agricultural_income_proof"));
+    if (ctx.hasCoApplicant) items.push(req("co_applicant_identity"), req("co_applicant_income"));
+    return dedupe(items);
+  }
+
   if (ctx.purpose === "construction" || ctx.purpose === "plot_construction") items.push(req("construction_estimate"));
   if (ctx.purpose === "balance_transfer" || ctx.purpose === "top_up") items.push(req("existing_loan_statement"));
   if (ctx.propertyIdentified) {
@@ -72,9 +111,16 @@ export function buildChecklist(ctx: ChecklistContext): ChecklistItem[] {
     items.push(req("property_documents"));
   }
   if (ctx.hasCoApplicant) items.push(req("co_applicant_identity"), req("co_applicant_income"));
+  return dedupe(items);
+}
 
+function dedupe(items: ChecklistItem[]): ChecklistItem[] {
   const seen = new Set<string>();
-  return items.filter((i) => (seen.has(i.key) ? false : (seen.add(i.key), true)));
+  return items.filter((i) => {
+    if (seen.has(i.key)) return false;
+    seen.add(i.key);
+    return true;
+  });
 }
 
 export const UPLOAD_LIMITS = {

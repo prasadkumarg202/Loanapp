@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { many, one, withTx } from "@loanapp/db";
 import { AppError, getOwnApplication, submitApplication } from "@/server/applications/service";
 import { createDownloadUrl, createUploadIntent, uploadWithIntent } from "@/server/documents/service";
-import { addNote, getStaffApplication } from "@/server/admin/service";
+import { addNote, assignApplication, getStaffApplication } from "@/server/admin/service";
 import { PDF, completeDraft, owner, signUp, staff } from "./helpers";
 
 describe("row-level security", () => {
@@ -73,7 +73,8 @@ describe("row-level security", () => {
     const lo1 = await staff("loan_officer");
     const lo2 = await staff("loan_officer");
     expect(await withTx({ userId: lo2.id }, (tx) => one(tx, "select id from applications where id = $1", [id]))).not.toBeNull();
-    await owner((c) => c.query("insert into application_assignments (application_id, assignee_user_id) values ($1, $2)", [id, lo1.id]));
+    const ops = await staff("operations_manager");
+    await assignApplication(ops, id, lo1.id);
     expect(await withTx({ userId: lo1.id }, (tx) => one(tx, "select id from applications where id = $1", [id]))).not.toBeNull();
     expect(await withTx({ userId: lo2.id }, (tx) => one(tx, "select id from applications where id = $1", [id]))).toBeNull();
   });
@@ -90,8 +91,14 @@ describe("row-level security", () => {
   });
 
   it("audit log rows can't be edited or deleted, even by the owner role", async () => {
-    await expect(owner((c) => c.query("update audit_logs set action = 'x'"))).rejects.toThrow(/append-only/);
-    await expect(owner((c) => c.query("delete from audit_logs"))).rejects.toThrow(/append-only/);
+    const before = await owner(async (c) => (await c.query("select count(*)::int n, max(id) m from audit_logs")).rows[0]);
+    // Standard hosts: the append-only trigger raises. Single-role hosts: forced RLS has no update/delete policy, so nothing matches.
+    for (const sql of ["update audit_logs set action = 'x'", "delete from audit_logs"]) {
+      const outcome = await owner((c) => c.query(sql)).then((r) => r.rowCount, (e: Error) => e.message);
+      expect(outcome === 0 || /append-only/.test(String(outcome))).toBe(true);
+    }
+    const after = await owner(async (c) => (await c.query("select count(*)::int n, max(id) m from audit_logs where action <> 'x'")).rows[0]);
+    expect(after).toEqual(before);
   });
 
   it("lender decision statuses can't be set by staff or platform code", async () => {

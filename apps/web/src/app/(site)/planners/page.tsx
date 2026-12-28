@@ -1,11 +1,10 @@
 import { DownPaymentPlanner, PropertyCostPlanner } from "@/components/calc/Planners";
 import { Container, PageHeader } from "@/components/ui";
+import { seoMetadata } from "@/server/seo/metadata";
 
-export const metadata = {
-  title: "Property cost and down payment planners",
-  description: "Add up the full cost of buying a home — stamp duty, registration, GST, fees, interiors — and plan how long it takes to save the down payment.",
-  alternates: { canonical: "/planners" },
-};
+export function generateMetadata() {
+  return seoMetadata("/planners");
+}
 
 export default function Page() {
   return (
