@@ -132,6 +132,10 @@
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
+@keyframes hero-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.75); }
+}
 @keyframes underline-grow {
   from { background-size: 0% 0.14em; }
   to { background-size: 100% 0.14em; }
@@ -164,6 +168,26 @@
     animation: underline-grow 0.9s 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
 
+  /* Dark home hero (navy to teal), with white text and a yellow accent. */
+  .hero-dark {
+    background:
+      radial-gradient(60rem 30rem at 85% 110%, rgb(14 143 126 / 0.45), transparent 60%),
+      radial-gradient(40rem 24rem at -10% -20%, rgb(34 81 201 / 0.45), transparent 60%),
+      linear-gradient(135deg, #0b1a33 0%, #0e2240 45%, #12345f 100%);
+  }
+  .hero-dark h1 { color: #fff; }
+  .hero-accent {
+    color: #fbbf24;
+    background-image: linear-gradient(90deg, #5eead4, #fbbf24);
+    background-repeat: no-repeat;
+    background-position: 0 96%;
+    background-size: 100% 0.1em;
+    animation: underline-grow 0.9s 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .hero-link { color: #9ec5ff; text-decoration: underline; text-underline-offset: 3px; }
+  .hero-link:hover { color: #fff; }
+  .hero-pulse { animation: hero-pulse 1.6s ease-in-out infinite; }
+
   /* Thin bar in the active loan-type button showing time until the next headline. */
   .hero-progress {
     transform-origin: left;
@@ -184,7 +208,7 @@
 @media (prefers-reduced-motion: reduce) {
   .ticker-track { display: none; }
   .ticker-static { display: flex; }
-  .rise-in, .hero-highlight, .hero-progress, main h2 {
+  .rise-in, .hero-highlight, .hero-accent, .hero-progress, .hero-pulse, main h2 {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;

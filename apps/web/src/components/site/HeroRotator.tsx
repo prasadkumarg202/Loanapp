@@ -8,12 +8,27 @@ export interface HeroSlide {
   /** Short name for the selector buttons, e.g. "Personal". */
   tab: string;
   title: string;
+  /** Part of the title shown in the accent colour (must appear in title). */
+  highlight?: string;
   lead: string;
   href: string;
   linkLabel: string;
 }
 
 const INTERVAL_MS = 10_000;
+
+/** Title with its highlight words wrapped in the accent colour. */
+export function HeroTitle({ title, highlight }: { title: string; highlight?: string }) {
+  const i = highlight ? title.indexOf(highlight) : -1;
+  if (!highlight || i < 0) return <>{title}</>;
+  return (
+    <>
+      {title.slice(0, i)}
+      <span className="hero-accent">{highlight}</span>
+      {title.slice(i + highlight.length)}
+    </>
+  );
+}
 const REDUCED = "(prefers-reduced-motion: reduce)";
 const subscribeReduced = (cb: () => void) => {
   const m = window.matchMedia(REDUCED);
@@ -63,10 +78,10 @@ export function HeroRotator({ slides }: { slides: HeroSlide[] }) {
       {/* Announce changes only when the visitor picked a slide, never during auto-rotation. */}
       <div aria-live={userChanged && !rotating ? "polite" : "off"} aria-atomic="true">
         <h1 key={`h-${s.key}`} className="rise-in max-w-[16ch] text-4xl font-bold md:text-[3.4rem] md:leading-[1.05]">
-          <span className="hero-highlight">{s.title}</span>
+          <HeroTitle title={s.title} highlight={s.highlight} />
         </h1>
-        <p key={`p-${s.key}`} className="rise-in rise-in-delay-1 mt-5 max-w-[52ch] text-lg text-ink-soft">{s.lead}</p>
-        <p key={`l-${s.key}`} className="rise-in rise-in-delay-2 mt-3 max-w-[52ch] text-ink-soft"><Link href={s.href}>{s.linkLabel}</Link></p>
+        <p key={`p-${s.key}`} className="rise-in rise-in-delay-1 mt-5 max-w-[52ch] text-lg text-[#DCE5F5]">{s.lead}</p>
+        <p key={`l-${s.key}`} className="rise-in rise-in-delay-2 mt-3 max-w-[52ch]"><Link href={s.href} className="hero-link">{s.linkLabel}</Link></p>
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="Loan types">
@@ -78,19 +93,19 @@ export function HeroRotator({ slides }: { slides: HeroSlide[] }) {
             aria-pressed={i === index}
             className={cn(
               "relative overflow-hidden rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
-              i === index ? "border-ink bg-ink text-paper" : "border-line bg-paper text-ink-soft hover:border-ink-soft",
+              i === index ? "border-white bg-white text-ink" : "border-white/35 bg-white/5 text-white/90 hover:border-white/70 hover:bg-white/10",
             )}
           >
             {sl.tab}
             {i === index && rotating && (
-              <span key={`bar-${index}`} aria-hidden="true" className="hero-progress absolute inset-x-0 bottom-0 h-0.5 bg-paper/60" />
+              <span key={`bar-${index}`} aria-hidden="true" className="hero-progress absolute inset-x-0 bottom-0 h-0.5 bg-ink/40" />
             )}
           </button>
         ))}
         <button
           type="button"
           onClick={() => setChoice(!playing)}
-          className="ml-1 rounded-full px-2 py-1 text-xs text-muted underline-offset-2 hover:text-ink hover:underline"
+          className="ml-1 rounded-full px-2 py-1 text-xs text-white/80 underline-offset-2 hover:text-white hover:underline"
         >
           {playing ? "Pause" : "Play"}
           <span className="sr-only"> the changing headline</span>

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { HeroSheet } from "@/components/calc/HeroSheet";
 import { HeroRotator, type HeroSlide } from "@/components/site/HeroRotator";
 import { Button, Container } from "@/components/ui";
-import { brand } from "@/lib/brand";
+import { MessageCircle } from "lucide-react";
+import { brand, whatsappLink } from "@/lib/brand";
 import { LOAN_PURPOSES, PURPOSE_GROUPS } from "@/lib/domain";
 import { getDict } from "@/lib/i18n-server";
 import { GUIDES } from "@/content/guides";
@@ -15,38 +16,46 @@ export function generateMetadata() {
 /** Home hero headlines, one per loan type (English). The first is the one search engines see. */
 function heroSlides(homeTitle: string, homeLead: string): HeroSlide[] {
   return [
-    { key: "home", tab: "Home", title: homeTitle, lead: homeLead, href: "/home-loans", linkLabel: "About home loans →" },
-    { key: "personal", tab: "Personal", title: "Personal loans for what matters now", lead: "Weddings, education, medical bills or travel: compare rates and fees on the same amount and tenure, then apply once.", href: "/personal-loans", linkLabel: "About personal loans →" },
-    { key: "msme", tab: "MSME business", title: "Business loans to grow your MSME", lead: "Working capital or new equipment: see what your business can support and compare lenders before you apply.", href: "/msme-business-loans", linkLabel: "About MSME business loans →" },
-    { key: "plot", tab: "Plot", title: "Plot loans to secure your land", lead: "Buy a residential plot now and build when you're ready. Check what you can borrow and compare plot loan offers.", href: "/plot-loans", linkLabel: "About plot loans →" },
-    { key: "farm", tab: "Farm land", title: "Farm land loans, explained simply", lead: "Buying agricultural land? See who lends for it, which documents they ask for and how much you could borrow.", href: "/agricultural-land-loans", linkLabel: "About farm land loans →" },
+    { key: "home", tab: "Home", title: homeTitle, highlight: "home loan", lead: homeLead, href: "/home-loans", linkLabel: "About home loans →" },
+    { key: "personal", tab: "Personal", title: "Personal loans for what matters now", highlight: "Personal loans", lead: "Weddings, education, medical bills or travel: compare rates and fees on the same amount and tenure, then apply once.", href: "/personal-loans", linkLabel: "About personal loans →" },
+    { key: "msme", tab: "MSME business", title: "Business loans to grow your MSME", highlight: "grow your MSME", lead: "Working capital or new equipment: see what your business can support and compare lenders before you apply.", href: "/msme-business-loans", linkLabel: "About MSME business loans →" },
+    { key: "plot", tab: "Plot", title: "Plot loans to secure your land", highlight: "Plot loans", lead: "Buy a residential plot now and build when you're ready. Check what you can borrow and compare plot loan offers.", href: "/plot-loans", linkLabel: "About plot loans →" },
+    { key: "farm", tab: "Farm land", title: "Farm land loans, explained simply", highlight: "Farm land loans", lead: "Buying agricultural land? See who lends for it, which documents they ask for and how much you could borrow.", href: "/agricultural-land-loans", linkLabel: "About farm land loans →" },
   ];
 }
 
 export default async function HomePage() {
   const { t, locale } = await getDict();
+  const waHref = whatsappLink("Hi, I'm interested in a loan.");
   return (
     <>
-      <section className="border-b border-line bg-[linear-gradient(180deg,#F6F8FB_0%,#FFFFFF_70%)]">
+      <section className="hero-dark">
         <Container className="grid items-start gap-10 py-12 md:py-16 lg:grid-cols-[1fr_minmax(0,540px)] lg:gap-14">
-          <div className="pt-2 lg:pt-8">
+          <div className="pt-2 text-white lg:pt-4">
+            {waHref && (
+              <a href={waHref} target="_blank" rel="noopener noreferrer" className="hero-pill rise-in mb-6 inline-flex items-center gap-2 rounded-full border border-[#5EEAD4]/40 bg-[#0E8F7E]/25 px-4 py-1.5 text-sm text-white no-underline hover:no-underline">
+                <span className="hero-pulse h-2 w-2 rounded-full bg-[#FBBF24]" aria-hidden="true" />
+                <MessageCircle size={15} aria-hidden="true" className="text-[#5EEAD4]" />
+                WhatsApp now: <span className="num font-semibold text-[#FBBF24] underline underline-offset-2">{brand.whatsapp}</span>
+              </a>
+            )}
             {locale === "en" ? (
               <HeroRotator slides={heroSlides(t.home.title, t.home.lead)} />
             ) : (
               <>
-                <h1 className="rise-in max-w-[16ch] text-4xl font-bold md:text-[3.4rem] md:leading-[1.05]"><span className="hero-highlight">{t.home.title}</span></h1>
-                <p className="rise-in rise-in-delay-1 mt-5 max-w-[52ch] text-lg text-ink-soft">{t.home.lead}</p>
-                <p className="rise-in rise-in-delay-2 mt-3 max-w-[52ch] text-ink-soft"><Link href="/loans">{t.home.alsoOffer}</Link></p>
+                <h1 className="rise-in max-w-[16ch] text-4xl font-bold text-white md:text-[3.4rem] md:leading-[1.05]">{t.home.title}</h1>
+                <p className="rise-in rise-in-delay-1 mt-5 max-w-[52ch] text-lg text-[#DCE5F5]">{t.home.lead}</p>
+                <p className="rise-in rise-in-delay-2 mt-3 max-w-[52ch]"><Link href="/loans" className="hero-link">{t.home.alsoOffer}</Link></p>
               </>
             )}
             <div className="rise-in rise-in-delay-3 mt-8 flex flex-wrap gap-3">
-              <Button asChild size="lg"><Link href="/home-loan-eligibility-calculator">{t.home.checkEligibility}</Link></Button>
-              <Button asChild size="lg" variant="outline"><Link href="/compare-home-loans">{t.home.compareOffers}</Link></Button>
+              <Button asChild size="lg" className="bg-[#FBBF24] text-ink hover:bg-[#F59E0B]"><Link href="/home-loan-eligibility-calculator">{t.home.checkEligibility}</Link></Button>
+              <Button asChild size="lg" variant="outline" className="border-white/70 bg-transparent text-white hover:border-white hover:bg-white/10"><Link href="/compare-home-loans">{t.home.compareOffers}</Link></Button>
             </div>
-            <ul className="mt-10 grid max-w-lg gap-3 text-sm text-ink-soft">
-              <li className="flex gap-3"><Tick />Estimates are labelled as estimates. Only a lender can approve a loan.</li>
-              <li className="flex gap-3"><Tick />No credit check to explore. Nothing is shared without your consent.</li>
-              <li className="flex gap-3"><Tick />Fees and how we&apos;re paid are disclosed before you apply.</li>
+            <ul className="mt-8 flex max-w-xl flex-wrap gap-2 text-sm text-white">
+              <li className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/5 px-3 py-1.5"><Tick />Only a lender can approve a loan</li>
+              <li className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/5 px-3 py-1.5"><Tick />No credit check to explore</li>
+              <li className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/5 px-3 py-1.5"><Tick />Fees shown before you apply</li>
             </ul>
           </div>
           <HeroSheet t={{ ...t.calc, title: t.home.sheetTitle }} />
@@ -148,9 +157,9 @@ export default async function HomePage() {
 
 function Tick() {
   return (
-    <svg width="18" height="18" viewBox="0 0 18 18" className="mt-0.5 shrink-0" aria-hidden>
-      <circle cx="9" cy="9" r="8.25" fill="#E6F5F2" stroke="#0E8F7E" strokeWidth="1.5" />
-      <path d="M5.5 9.2l2.3 2.3 4.7-4.9" fill="none" stroke="#0E8F7E" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    <svg width="16" height="16" viewBox="0 0 18 18" className="shrink-0" aria-hidden>
+      <circle cx="9" cy="9" r="8.25" fill="#0E8F7E" stroke="#5EEAD4" strokeWidth="1.5" />
+      <path d="M5.5 9.2l2.3 2.3 4.7-4.9" fill="none" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
