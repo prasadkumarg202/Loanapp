@@ -15,7 +15,7 @@ export interface HeroSlide {
   linkLabel: string;
 }
 
-const INTERVAL_MS = 10_000;
+const INTERVAL_MS = 4_000;
 
 /** Title with its highlight words wrapped in the accent colour. */
 export function HeroTitle({ title, highlight }: { title: string; highlight?: string }) {
@@ -37,7 +37,7 @@ const subscribeReduced = (cb: () => void) => {
 };
 
 /**
- * Home hero heading that cycles through loan types every 10 seconds.
+ * Home hero heading that cycles through loan types every 4 seconds.
  * Accessible carousel pattern: rotation pauses on hover and keyboard focus,
  * a visible Pause/Play control stops it, and it never auto-rotates for
  * visitors who prefer reduced motion. The first slide is server-rendered, so

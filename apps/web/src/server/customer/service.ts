@@ -127,7 +127,34 @@ export async function listDataRequests(user: Actor) {
   );
 }
 
-export async function publishedProducts() {
+type PublishedProduct = {
+  id: string; partner: string; lender_type: string; name: string; purposes: string[]; applicant_types: string[];
+  min_amount: number; max_amount: number; min_tenure_months: number; max_tenure_months: number; rate_type: "floating" | "fixed" | "hybrid";
+  processing_fee_percent: number; processing_fee_min: number; processing_fee_max: number | null; other_flat_fees: number;
+  prepayment_note: string; data_status: "illustrative" | "unverified" | "verified"; rate_min: number; rate_max: number;
+  verified_on: string | null; source_url: string | null; required_documents: string[]; authorization_status: string;
+  considers_low_credit_score: boolean;
+};
+
+/**
+ * Published catalogue. Preview deployments without a database can set
+ * CATALOGUE_FALLBACK=demo to show the built-in fictional demo catalogue (the
+ * same rows the seed loads, all labelled "illustrative") instead of an error.
+ * Never set it on a live site: a database outage there must stay visible.
+ */
+export async function publishedProducts(): Promise<PublishedProduct[]> {
+  try {
+    return await queryPublishedProducts();
+  } catch (e) {
+    if (process.env.CATALOGUE_FALLBACK === "demo") {
+      const demo = (await import("@/content/demo-catalogue.json")).default as PublishedProduct[];
+      return demo.filter((p) => p.data_status === "illustrative");
+    }
+    throw e;
+  }
+}
+
+function queryPublishedProducts() {
   return withTx({}, (tx) =>
     many<{
       id: string; partner: string; lender_type: string; name: string; purposes: string[]; applicant_types: string[];

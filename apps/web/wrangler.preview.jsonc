@@ -12,6 +12,8 @@
   "observability": { "enabled": true },
   "vars": {
     "SITE_NOINDEX": "true",
+    // No database yet: compare and rates pages show the built-in demo catalogue.
+    "CATALOGUE_FALLBACK": "demo",
     "DB_MODE": "single-role",
     "DB_SCHEMA": "project_loanapp",
     "DB_CONNECTION_MODE": "per-transaction",

@@ -191,7 +191,7 @@
   /* Thin bar in the active loan-type button showing time until the next headline. */
   .hero-progress {
     transform-origin: left;
-    animation: hero-progress 10s linear both;
+    animation: hero-progress 4s linear both;
   }
 
   /* Section headings ease in as they scroll into view (browsers without
