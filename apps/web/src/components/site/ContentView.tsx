@@ -25,8 +25,8 @@ export async function ContentView({ page, crumbs = [], children }: { page: Conte
       </nav>
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_280px]">
         <article>
-          <h1 className="text-4xl md:text-5xl">{page.title}</h1>
-          <p className="mt-4 max-w-[60ch] text-xl text-ink-soft">{page.summary}</p>
+          <h1 className="rise-in text-4xl md:text-5xl">{page.title}</h1>
+          <p className="rise-in rise-in-delay-1 mt-4 max-w-[60ch] text-xl text-ink-soft">{page.summary}</p>
           {locale !== "en" && <Notice className="mt-6" tone="info">{t.common.englishOnly}</Notice>}
           {page.draftLegal && (
             <Notice className="mt-6" tone="warn" title="Draft pending legal review">

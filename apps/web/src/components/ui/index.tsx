@@ -145,8 +145,8 @@ export function PageHeader({ title, lead, actions }: { title: React.ReactNode; l
   return (
     <div className="flex flex-col gap-4 border-b border-line pb-6 md:flex-row md:items-end md:justify-between">
       <div className="max-w-2xl">
-        <h1 className="text-3xl md:text-4xl">{title}</h1>
-        {lead ? <p className="mt-3 text-lg text-muted">{lead}</p> : null}
+        <h1 className="rise-in text-3xl md:text-4xl">{title}</h1>
+        {lead ? <p className="rise-in rise-in-delay-1 mt-3 text-lg text-muted">{lead}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
     </div>

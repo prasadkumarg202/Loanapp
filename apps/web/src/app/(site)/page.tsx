@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { HeroSheet } from "@/components/calc/HeroSheet";
+import { HeroRotator, type HeroSlide } from "@/components/site/HeroRotator";
 import { Button, Container } from "@/components/ui";
 import { brand } from "@/lib/brand";
 import { LOAN_PURPOSES, PURPOSE_GROUPS } from "@/lib/domain";
@@ -11,17 +12,34 @@ export function generateMetadata() {
   return seoMetadata("/");
 }
 
+/** Home hero headlines, one per loan type (English). The first is the one search engines see. */
+function heroSlides(homeTitle: string, homeLead: string): HeroSlide[] {
+  return [
+    { key: "home", tab: "Home", title: homeTitle, lead: homeLead, href: "/home-loans", linkLabel: "About home loans →" },
+    { key: "personal", tab: "Personal", title: "Personal loans for what matters now", lead: "Weddings, education, medical bills or travel: compare rates and fees on the same amount and tenure, then apply once.", href: "/personal-loans", linkLabel: "About personal loans →" },
+    { key: "msme", tab: "MSME business", title: "Business loans to grow your MSME", lead: "Working capital or new equipment: see what your business can support and compare lenders before you apply.", href: "/msme-business-loans", linkLabel: "About MSME business loans →" },
+    { key: "plot", tab: "Plot", title: "Plot loans to secure your land", lead: "Buy a residential plot now and build when you're ready. Check what you can borrow and compare plot loan offers.", href: "/plot-loans", linkLabel: "About plot loans →" },
+    { key: "farm", tab: "Farm land", title: "Farm land loans, explained simply", lead: "Buying agricultural land? See who lends for it, which documents they ask for and how much you could borrow.", href: "/agricultural-land-loans", linkLabel: "About farm land loans →" },
+  ];
+}
+
 export default async function HomePage() {
-  const { t } = await getDict();
+  const { t, locale } = await getDict();
   return (
     <>
       <section className="border-b border-line bg-[linear-gradient(180deg,#F6F8FB_0%,#FFFFFF_70%)]">
         <Container className="grid items-start gap-10 py-12 md:py-16 lg:grid-cols-[1fr_minmax(0,540px)] lg:gap-14">
           <div className="pt-2 lg:pt-8">
-            <h1 className="max-w-[16ch] text-4xl font-bold md:text-[3.4rem] md:leading-[1.05]">{t.home.title}</h1>
-            <p className="mt-5 max-w-[52ch] text-lg text-ink-soft">{t.home.lead}</p>
-            <p className="mt-3 max-w-[52ch] text-ink-soft"><Link href="/loans">{t.home.alsoOffer}</Link></p>
-            <div className="mt-8 flex flex-wrap gap-3">
+            {locale === "en" ? (
+              <HeroRotator slides={heroSlides(t.home.title, t.home.lead)} />
+            ) : (
+              <>
+                <h1 className="rise-in max-w-[16ch] text-4xl font-bold md:text-[3.4rem] md:leading-[1.05]"><span className="hero-highlight">{t.home.title}</span></h1>
+                <p className="rise-in rise-in-delay-1 mt-5 max-w-[52ch] text-lg text-ink-soft">{t.home.lead}</p>
+                <p className="rise-in rise-in-delay-2 mt-3 max-w-[52ch] text-ink-soft"><Link href="/loans">{t.home.alsoOffer}</Link></p>
+              </>
+            )}
+            <div className="rise-in rise-in-delay-3 mt-8 flex flex-wrap gap-3">
               <Button asChild size="lg"><Link href="/home-loan-eligibility-calculator">{t.home.checkEligibility}</Link></Button>
               <Button asChild size="lg" variant="outline"><Link href="/compare-home-loans">{t.home.compareOffers}</Link></Button>
             </div>

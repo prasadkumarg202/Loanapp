@@ -118,3 +118,75 @@
     @apply border-b-0;
   }
 }
+
+/* ---------------------------------------------------------------- Motion */
+@keyframes ticker-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes hero-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes underline-grow {
+  from { background-size: 0% 0.14em; }
+  to { background-size: 100% 0.14em; }
+}
+
+@layer components {
+  /* Contact ticker: two identical copies slide left; -50% lands exactly on the second copy. */
+  .ticker-track {
+    animation: ticker-scroll 38s linear infinite;
+  }
+  .ticker:hover .ticker-track,
+  .ticker:focus-visible .ticker-track {
+    animation-play-state: paused;
+  }
+
+  /* Main page headings rise in on load; supporting text follows a beat later. */
+  .rise-in {
+    animation: rise-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .rise-in-delay-1 { animation-delay: 0.12s; }
+  .rise-in-delay-2 { animation-delay: 0.24s; }
+  .rise-in-delay-3 { animation-delay: 0.36s; }
+
+  /* Hero heading: a highlight underline sweeps under the last line. */
+  .hero-highlight {
+    background-image: linear-gradient(90deg, var(--color-blue), var(--color-teal));
+    background-repeat: no-repeat;
+    background-position: 0 92%;
+    background-size: 100% 0.14em;
+    animation: underline-grow 0.9s 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  /* Thin bar in the active loan-type button showing time until the next headline. */
+  .hero-progress {
+    transform-origin: left;
+    animation: hero-progress 10s linear both;
+  }
+
+  /* Section headings ease in as they scroll into view (browsers without
+     scroll-driven animations simply show them). */
+  @supports (animation-timeline: view()) {
+    main h2 {
+      animation: rise-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track { display: none; }
+  .ticker-static { display: flex; }
+  .rise-in, .hero-highlight, .hero-progress, main h2 {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

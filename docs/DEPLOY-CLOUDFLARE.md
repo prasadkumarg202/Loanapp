@@ -6,11 +6,32 @@ Status on 2026-12-28:
 |---|---|
 | Database tables in AapStack project **Loanapp** (schema `project_loanapp`) | **Done**: 9 migrations, 43 tables, row-level security forced on all 39 data tables, demo lender catalogue loaded |
 | App builds for Cloudflare Workers (OpenNext) | **Done and tested locally** in Cloudflare's runtime (workerd): pages, database via the Hyperdrive binding, cron jobs (including automatic search-engine notifications), SEO |
-| Deployed to your Cloudflare account | **Not yet**. It needs the steps below on your computer, and step 1 is a blocker |
+| Deployed to your Cloudflare account | **Preview live** at https://loanapp.prasadkumar-g202.workers.dev (Worker `loanapp`, built by Cloudflare from GitHub `prasadkumarg202/Loanapp`, branch `main`). No database yet, hidden from search engines |
 
-## Before you start: four things that block a working production site
+## The preview that is live now
 
-1. **AapStack's Postgres is not reachable from the internet.** It listens on a private Docker address (`172.20.0.7:5432`, SSL off). Cloudflare can't connect to it as it is. Pick one:
+- Every push to `main` rebuilds and redeploys automatically (Workers Builds).
+- Build command `pnpm --filter @loanapp/web cf:build`; deploy command `cd apps/web && npx opennextjs-cloudflare deploy -c wrangler.preview.jsonc`; root `/`.
+- `wrangler.preview.jsonc` has no database, R2 or cron, and sets `SITE_NOINDEX=true`. Every response carries `X-Robots-Tag: noindex`, robots.txt blocks everything, and nothing is sent to IndexNow.
+- Home, calculators, planners, loan pages and guides work. Compare and rates show "couldn't be loaded" messages. Sign-in, apply and admin need the database.
+
+## Connecting the AapStack database (your server)
+
+Postgres runs inside Docker at `172.20.0.7:5432`. The tunnel keeps it private: no port is opened on the internet.
+
+1. **Tunnel.** Cloudflare dashboard → Zero Trust → Networks → Tunnels → Create a tunnel (Cloudflared) → name it `aapstack-db`. Choose Docker and copy the run command it shows. Run it on the AapStack server **attached to the same Docker network as Postgres**, e.g. `docker run -d --restart unless-stopped --network <aapstack-network> cloudflare/cloudflared:latest tunnel --no-autoupdate run --token <token from the dashboard>` (`docker network ls` shows the network name). Type the token into your server's terminal yourself; don't paste it into chat.
+2. **Public hostname for the tunnel.** In the tunnel's Published application routes, choose one of your Cloudflare domains, e.g. `db-loanapp.<your-domain>`. Set Service type **TCP**, URL **`172.20.0.7:5432`** (or the Postgres container's name with `:5432`).
+3. **Hyperdrive.** Storage & Databases → Hyperdrive → Create configuration → connect to a **private database** (Cloudflare Tunnel). The dashboard can create the Access application and service token for you. Choose the tunnel hostname, then enter database `user`, `password` and `database name` from AapStack (Settings → Database → Show connection details), typed straight into Cloudflare's form. Leave the port empty.
+4. Put the Hyperdrive **ID** into `apps/web/wrangler.jsonc` (replacing `REPLACE_WITH_HYPERDRIVE_ID`).
+5. Enable **R2** and create the `loanapp-documents` bucket. Then, in the Worker → Settings → Variables and Secrets, add the secrets `APP_SECRET` and `JOBS_SECRET` (random 64-hex values).
+6. Switch the Worker's deploy command to the full config: `cd apps/web && npx opennextjs-cloudflare deploy` (Settings → Build). Push to `main` or click Retry build.
+7. When you have the real domain: set `NEXT_PUBLIC_SITE_URL` in `apps/web/.env.production` and attach the domain (Worker → Domains). The full `wrangler.jsonc` doesn't set `SITE_NOINDEX`, so the site becomes indexable.
+
+Unverified: AapStack's Postgres has SSL off. Cloudflare's guide doesn't say Hyperdrive needs database TLS when the connection comes through a tunnel. If Hyperdrive refuses the connection, turn on SSL in AapStack's Postgres.
+
+## Before you go live: four things that block a working production site
+
+1. **AapStack's Postgres is not reachable from the internet** (see "Connecting the AapStack database" above). It listens on a private Docker address (`172.20.0.7:5432`, SSL off). Cloudflare can't connect to it as it is. Pick one:
    - **Cloudflare Tunnel (recommended):** run `cloudflared` on the AapStack server and create Hyperdrive "over Access". The database never gets a public port. See Cloudflare's guide *Connect to a private database using Tunnel* (Hyperdrive docs).
    - Or publish PgBouncer/Postgres with TLS on a public host and firewall it to Cloudflare. This is weaker; only do it if you can't run a tunnel.
 2. **R2 is not enabled on your Cloudflare account.** Dashboard → R2 → enable (free tier available). Document uploads are stored there.

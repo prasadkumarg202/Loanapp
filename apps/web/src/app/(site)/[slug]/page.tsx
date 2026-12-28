@@ -36,7 +36,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
       {faqs.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd(faqs)).replace(/</g, "\\u003c") }} />}
       <nav aria-label="Breadcrumb" className="mb-6 text-sm text-muted"><Link href="/">Home</Link> / <span>{l.heading}</span></nav>
       <article className="max-w-3xl">
-        <h1 className="text-4xl md:text-5xl">{l.heading}</h1>
+        <h1 className="rise-in text-4xl md:text-5xl">{l.heading}</h1>
         {l.intro && <p className="mt-4 max-w-[60ch] text-xl text-ink-soft">{l.intro}</p>}
         <div className="mt-8 flex flex-wrap gap-3">
           <Button asChild><Link href={l.cta_href || "/home-loan-eligibility-calculator"}>{l.cta_label || "Check your eligibility"}</Link></Button>
